@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Services\Messaging\PhoneNumberNormalizer;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,8 +33,8 @@ class ProfileController extends Controller
     {
         $data = $request->validated();
         if (array_key_exists('whatsapp_number', $data)) {
-            if (!empty($data['whatsapp_number'])) {
-                $data['whatsapp_number'] = \App\Services\Messaging\PhoneNumberNormalizer::normalize($data['whatsapp_number']);
+            if (! empty($data['whatsapp_number'])) {
+                $data['whatsapp_number'] = PhoneNumberNormalizer::normalize($data['whatsapp_number']);
                 $data['whatsapp_verified'] = true;
             } else {
                 $data['whatsapp_number'] = null;
