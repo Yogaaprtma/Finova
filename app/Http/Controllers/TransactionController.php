@@ -126,11 +126,11 @@ class TransactionController extends Controller
             'notes' => ['nullable', 'string'],
 
             // For income/expense
-            'account_id' => ['required_unless:type,transfer', 'exists:accounts,id'],
+            'account_id' => ['nullable', 'required_unless:type,transfer', 'exists:accounts,id'],
 
             // For transfer
-            'source_account_id' => ['required_if:type,transfer', 'exists:accounts,id'],
-            'destination_account_id' => ['required_if:type,transfer', 'exists:accounts,id', 'different:source_account_id'],
+            'source_account_id' => ['nullable', 'required_if:type,transfer', 'exists:accounts,id'],
+            'destination_account_id' => ['nullable', 'required_if:type,transfer', 'exists:accounts,id', 'different:source_account_id'],
         ]);
 
         $user = $request->user();
@@ -262,11 +262,11 @@ class TransactionController extends Controller
             'notes' => ['nullable', 'string'],
 
             // For income/expense
-            'account_id' => ['required_unless:type,transfer', 'exists:accounts,id'],
+            'account_id' => ['nullable', 'required_unless:type,transfer', 'exists:accounts,id'],
 
             // For transfer
-            'source_account_id' => ['required_if:type,transfer', 'exists:accounts,id'],
-            'destination_account_id' => ['required_if:type,transfer', 'exists:accounts,id', 'different:source_account_id'],
+            'source_account_id' => ['nullable', 'required_if:type,transfer', 'exists:accounts,id'],
+            'destination_account_id' => ['nullable', 'required_if:type,transfer', 'exists:accounts,id', 'different:source_account_id'],
         ]);
 
         $this->transactionService->updateTransaction($transaction, $validated);
