@@ -30,10 +30,10 @@ class ProcessWhatsAppMessage implements ShouldQueue
         AiParserService $aiParserService,
         ?MessagingProviderInterface $messagingProvider = null
     ): void {
-        $provider = $messagingProvider ?? new FonnteAdapter();
+        $provider = $messagingProvider ?? new FonnteAdapter;
         $event = WebhookEvent::find($this->webhookEventId);
 
-        if (!$event) {
+        if (! $event) {
             return;
         }
 
@@ -45,20 +45,21 @@ class ProcessWhatsAppMessage implements ShouldQueue
         try {
             // 1. Look up user by normalized phone number
             $user = User::where('whatsapp_number', $phone)
-                ->orWhere('whatsapp_number', '0' . substr($phone, 2))
-                ->orWhere('whatsapp_number', '+' . $phone)
+                ->orWhere('whatsapp_number', '0'.substr($phone, 2))
+                ->orWhere('whatsapp_number', '+'.$phone)
                 ->first();
 
-            if (!$user) {
+            if (! $user) {
                 $provider->sendMessage(
                     $phone,
-                    "👋 *Halo dari Finova!*\n\nNomor WhatsApp Anda ({$phone}) belum terhubung dengan akun Finova.\n\nSilakan tautkan nomor Anda melalui menu *Settings* di aplikasi Finova: " . config('app.url', 'http://localhost:8000')
+                    "👋 *Halo dari Finova!*\n\nNomor WhatsApp Anda ({$phone}) belum terhubung dengan akun Finova.\n\nSilakan tautkan nomor Anda melalui menu *Settings* di aplikasi Finova: ".config('app.url', 'http://localhost:8000')
                 );
 
                 $event->update([
                     'status' => 'processed',
                     'processed_at' => now(),
                 ]);
+
                 return;
             }
 
@@ -70,7 +71,7 @@ class ProcessWhatsAppMessage implements ShouldQueue
                     ->latest('created_at')
                     ->first();
 
-                if ($pendingLog && !empty($pendingLog->parsed_data)) {
+                if ($pendingLog && ! empty($pendingLog->parsed_data)) {
                     $pData = $pendingLog->parsed_data;
                     $txData = [
                         'type' => $pData['transaction_type'] ?? 'expense',
@@ -87,17 +88,18 @@ class ProcessWhatsAppMessage implements ShouldQueue
 
                     $provider->sendMessage(
                         $phone,
-                        "✅ *Transaksi Berhasil Dikonfirmasi!*\n\n" .
-                        "📌 *Tipe*: " . ucfirst($txData['type']) . "\n" .
-                        "💰 *Nominal*: Rp " . number_format($txData['amount'], 0, ',', '.') . "\n" .
-                        "📝 *Deskripsi*: " . $txData['description'] . "\n\n" .
-                        "Lihat catatan di: " . config('app.url') . "/transactions"
+                        "✅ *Transaksi Berhasil Dikonfirmasi!*\n\n".
+                        '📌 *Tipe*: '.ucfirst($txData['type'])."\n".
+                        '💰 *Nominal*: Rp '.number_format($txData['amount'], 0, ',', '.')."\n".
+                        '📝 *Deskripsi*: '.$txData['description']."\n\n".
+                        'Lihat catatan di: '.config('app.url').'/transactions'
                     );
 
                     $event->update([
                         'status' => 'processed',
                         'processed_at' => now(),
                     ]);
+
                     return;
                 }
             }
@@ -125,34 +127,34 @@ class ProcessWhatsAppMessage implements ShouldQueue
 
                 $aiParserService->confirm($user, $txData, $logId);
 
-                $formattedAmount = 'Rp ' . number_format($result->amount ?? 0, 0, ',', '.');
-                $reply = "✅ *Transaksi Berhasil Dicatat!*\n\n" .
-                    "📌 *Tipe*: " . ucfirst($result->transactionType ?? 'expense') . "\n" .
-                    "💰 *Nominal*: {$formattedAmount}\n" .
-                    "📝 *Deskripsi*: " . ($result->description ?? $text) . "\n" .
-                    "📅 *Tanggal*: " . ($result->date ?? now()->format('Y-m-d')) . "\n\n" .
-                    "Cek di: " . config('app.url') . "/dashboard";
+                $formattedAmount = 'Rp '.number_format($result->amount ?? 0, 0, ',', '.');
+                $reply = "✅ *Transaksi Berhasil Dicatat!*\n\n".
+                    '📌 *Tipe*: '.ucfirst($result->transactionType ?? 'expense')."\n".
+                    "💰 *Nominal*: {$formattedAmount}\n".
+                    '📝 *Deskripsi*: '.($result->description ?? $text)."\n".
+                    '📅 *Tanggal*: '.($result->date ?? now()->format('Y-m-d'))."\n\n".
+                    'Cek di: '.config('app.url').'/dashboard';
 
                 $provider->sendMessage($phone, $reply);
             } elseif ($result->isMediumConfidence()) {
                 // Medium Confidence (0.50 - 0.84): Ask user to review / confirm
-                $formattedAmount = $result->amount ? ('Rp ' . number_format($result->amount, 0, ',', '.')) : '-';
-                $reply = "📝 *Konfirmasi Transaksi Finova*\n\n" .
-                    "Finova membaca transaksi berikut:\n" .
-                    "• Tipe: " . ucfirst($result->transactionType ?? 'expense') . "\n" .
-                    "• Nominal: {$formattedAmount}\n" .
-                    "• Deskripsi: " . ($result->description ?? $text) . "\n\n" .
-                    "👉 Balas *'ya'* untuk konfirmasi, atau buka link berikut untuk mengedit:\n" .
-                    config('app.url') . "/dashboard";
+                $formattedAmount = $result->amount ? ('Rp '.number_format($result->amount, 0, ',', '.')) : '-';
+                $reply = "📝 *Konfirmasi Transaksi Finova*\n\n".
+                    "Finova membaca transaksi berikut:\n".
+                    '• Tipe: '.ucfirst($result->transactionType ?? 'expense')."\n".
+                    "• Nominal: {$formattedAmount}\n".
+                    '• Deskripsi: '.($result->description ?? $text)."\n\n".
+                    "👉 Balas *'ya'* untuk konfirmasi, atau buka link berikut untuk mengedit:\n".
+                    config('app.url').'/dashboard';
 
                 $provider->sendMessage($phone, $reply);
             } else {
                 // Low Confidence (< 0.50): Ask for clarification
-                $reply = "❓ *Maaf, Finova belum memahami pesan Anda*\n\n" .
-                    "Mohon tuliskan transaksi dengan lebih detail, contohnya:\n" .
-                    "• _beli nasi goreng 15rb pake gopay_\n" .
-                    "• _gajian 8jt masuk bca_\n" .
-                    "• _transfer bca ke mandiri 500rb_";
+                $reply = "❓ *Maaf, Finova belum memahami pesan Anda*\n\n".
+                    "Mohon tuliskan transaksi dengan lebih detail, contohnya:\n".
+                    "• _beli nasi goreng 15rb pake gopay_\n".
+                    "• _gajian 8jt masuk bca_\n".
+                    '• _transfer bca ke mandiri 500rb_';
 
                 $provider->sendMessage($phone, $reply);
             }
@@ -162,7 +164,7 @@ class ProcessWhatsAppMessage implements ShouldQueue
                 'processed_at' => now(),
             ]);
         } catch (\Throwable $e) {
-            Log::error('Error processing WhatsApp message: ' . $e->getMessage(), [
+            Log::error('Error processing WhatsApp message: '.$e->getMessage(), [
                 'exception' => $e,
             ]);
 
@@ -174,4 +176,3 @@ class ProcessWhatsAppMessage implements ShouldQueue
         }
     }
 }
-
