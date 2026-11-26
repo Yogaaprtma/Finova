@@ -9,9 +9,8 @@ interface AiProviderInterface
     /**
      * Parse a natural language financial message into structured data.
      *
-     * @param string $message Raw user message
-     * @param array<string, mixed> $context User context (categories, accounts, normalized_amount, etc.)
-     * @return AiParseResult
+     * @param  string  $message  Raw user message
+     * @param  array<string, mixed>  $context  User context (categories, accounts, normalized_amount, etc.)
      */
     public function parseTransaction(string $message, array $context = []): AiParseResult;
 
@@ -25,4 +24,3 @@ interface AiProviderInterface
      */
     public function getIdentifier(): string;
 }
-
