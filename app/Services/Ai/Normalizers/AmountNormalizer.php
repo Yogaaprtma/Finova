@@ -31,18 +31,21 @@ class AmountNormalizer
         // 2. Patterns with 'miliar' / 'milyar' / 'm' (billions)
         if (preg_match('/(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(?:miliar|milyar)\b/i', $normalized, $matches)) {
             $numStr = str_replace(',', '.', $matches[1]);
+
             return (int) round(((float) $numStr) * 1_000_000_000);
         }
 
         // 3. Patterns with 'jt' / 'juta' (millions) - e.g. 1.5jt, 1,5juta, 2jt, 10 juta
         if (preg_match('/(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(?:jt|juta)\b/i', $normalized, $matches)) {
             $numStr = str_replace(',', '.', $matches[1]);
+
             return (int) round(((float) $numStr) * 1_000_000);
         }
 
         // 4. Patterns with 'rb' / 'ribu' / 'k' (thousands) - e.g. 15rb, 15ribu, 15k, 500k, 2.5rb
         if (preg_match('/(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(?:rb|ribu|k)\b/i', $normalized, $matches)) {
             $numStr = str_replace(',', '.', $matches[1]);
+
             return (int) round(((float) $numStr) * 1_000);
         }
 
@@ -118,7 +121,7 @@ class AmountNormalizer
             } elseif (preg_match('/^(\w+)\s*ratus(?:\s*(.+))?$/', $numberWords, $m)) {
                 $hundreds = ($m[1] === 'se' || $m[1] === 'satu') ? 1 : ($words[$m[1]] ?? 0);
                 $rest = 0;
-                if (!empty($m[2])) {
+                if (! empty($m[2])) {
                     if (isset($words[$m[2]])) {
                         $rest = $words[$m[2]];
                     } elseif (preg_match('/^(\w+)\s*puluh(?:\s*(\w+))?$/', $m[2], $subM)) {
@@ -138,4 +141,3 @@ class AmountNormalizer
         return null;
     }
 }
-
