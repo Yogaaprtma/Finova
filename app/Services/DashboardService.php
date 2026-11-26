@@ -13,7 +13,12 @@ use Illuminate\Support\Facades\Cache;
 
 class DashboardService
 {
-    public function __construct(private AccountService $accountService) {}
+    public function __construct(
+        private AccountService $accountService,
+        private ?BudgetService $budgetService = null,
+    ) {
+        $this->budgetService = $budgetService ?? app(BudgetService::class);
+    }
 
     /**
      * Get complete cached dashboard data for a user and period.
@@ -28,13 +33,15 @@ class DashboardService
             $netWorth = $this->getNetWorthData($userId);
             $cashFlow = $this->getCashFlowData($userId, $period);
             $assetAllocation = $this->getAssetAllocationData($userId, $netWorth['total_cash']);
-            $recentTransactions = $this->getRecentTransactions($userId, 10);
+            $recentTransactions = $this->getRecentTransactionsPayload($userId, 10);
+            $budgetSummary = $this->budgetService->getCurrentBudgetForUser($userId);
 
             return [
                 'net_worth' => $netWorth,
                 'cash_flow' => $cashFlow,
                 'asset_allocation' => $assetAllocation,
                 'recent_transactions' => $recentTransactions,
+                'budget_summary' => $budgetSummary,
             ];
         });
     }
@@ -275,6 +282,40 @@ class DashboardService
             'items' => $items,
             'total' => $totalVal,
         ];
+    }
+
+    /**
+     * Recent transactions as plain arrays.
+     *
+     * The dashboard payload is cached, and config/cache.php forbids
+     * unserializing Eloquent models (serializable_classes = false), so only
+     * scalar data may be stored in the cache.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getRecentTransactionsPayload(string $userId, int $limit = 10): array
+    {
+        return $this->getRecentTransactions($userId, $limit)
+            ->map(fn (Transaction $tx) => [
+                'id' => $tx->id,
+                'type' => $tx->type instanceof \BackedEnum ? $tx->type->value : (string) $tx->type,
+                'date' => $tx->date?->toDateString(),
+                'amount' => (int) $tx->amount,
+                'description' => $tx->description,
+                'category' => $tx->category ? [
+                    'id' => $tx->category->id,
+                    'name' => $tx->category->name,
+                    'icon' => $tx->category->icon,
+                    'color' => $tx->category->color,
+                ] : null,
+                'entries' => $tx->entries->map(fn ($entry) => [
+                    'entry_type' => $entry->entry_type instanceof \BackedEnum ? $entry->entry_type->value : (string) $entry->entry_type,
+                    'account_id' => $entry->account_id,
+                    'account' => $entry->account ? ['name' => $entry->account->name] : null,
+                ])->values()->all(),
+            ])
+            ->values()
+            ->all();
     }
 
     /**
