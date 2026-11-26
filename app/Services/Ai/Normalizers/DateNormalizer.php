@@ -24,6 +24,7 @@ class DateNormalizer
             $day = str_pad($matches[1], 2, '0', STR_PAD_LEFT);
             $month = str_pad($matches[2], 2, '0', STR_PAD_LEFT);
             $year = $matches[3];
+
             return "{$year}-{$month}-{$day}";
         }
 
@@ -48,4 +49,3 @@ class DateNormalizer
         return $ref->format('Y-m-d');
     }
 }
-
