@@ -11,4 +11,3 @@ class SendResult
         public readonly string $provider = 'fonnte'
     ) {}
 }
-
