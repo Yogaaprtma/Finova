@@ -16,7 +16,7 @@ interface MessagingProviderInterface
     /**
      * Send a message with quick reply buttons if supported.
      *
-     * @param array<int, string|array{id: string, text: string}> $buttons
+     * @param  array<int, string|array{id: string, text: string}>  $buttons
      */
     public function sendWithButtons(string $phoneNumber, string $message, array $buttons): SendResult;
 
@@ -35,4 +35,3 @@ interface MessagingProviderInterface
      */
     public function getIdentifier(): string;
 }
-
