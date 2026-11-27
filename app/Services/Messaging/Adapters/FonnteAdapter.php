@@ -13,8 +13,11 @@ use Illuminate\Support\Facades\Log;
 class FonnteAdapter implements MessagingProviderInterface
 {
     protected ?string $token;
+
     protected ?string $webhookSecret;
+
     protected string $apiUrl;
+
     protected int $timeout;
 
     public function __construct(
@@ -40,9 +43,10 @@ class FonnteAdapter implements MessagingProviderInterface
 
         if (empty($this->token)) {
             Log::info("[Fonnte Mock Send] To: {$normalizedPhone} | Message: {$message}");
+
             return new SendResult(
                 success: true,
-                messageId: 'mock-' . uniqid(),
+                messageId: 'mock-'.uniqid(),
                 provider: 'fonnte'
             );
         }
@@ -61,6 +65,7 @@ class FonnteAdapter implements MessagingProviderInterface
             if ($response->successful()) {
                 $json = $response->json();
                 $msgId = $json['id'] ?? $json['message_id'] ?? (string) uniqid();
+
                 return new SendResult(
                     success: true,
                     messageId: (string) $msgId,
@@ -79,7 +84,8 @@ class FonnteAdapter implements MessagingProviderInterface
                 provider: 'fonnte'
             );
         } catch (\Throwable $e) {
-            Log::error('Fonnte send message exception: ' . $e->getMessage());
+            Log::error('Fonnte send message exception: '.$e->getMessage());
+
             return new SendResult(
                 success: false,
                 error: $e->getMessage(),
@@ -91,14 +97,15 @@ class FonnteAdapter implements MessagingProviderInterface
     public function sendWithButtons(string $phoneNumber, string $message, array $buttons): SendResult
     {
         // Fonnte button formatting: append choices to message or use button param if supported
-        $buttonText = "\n\n" . implode("\n", array_map(fn ($b) => "👉 " . (is_array($b) ? $b['text'] : $b), $buttons));
-        return $this->sendMessage($phoneNumber, $message . $buttonText);
+        $buttonText = "\n\n".implode("\n", array_map(fn ($b) => '👉 '.(is_array($b) ? $b['text'] : $b), $buttons));
+
+        return $this->sendMessage($phoneNumber, $message.$buttonText);
     }
 
     public function verifyWebhook(Request $request): bool
     {
         // If webhook secret is configured, verify token header or payload token
-        if (!empty($this->webhookSecret)) {
+        if (! empty($this->webhookSecret)) {
             $providedToken = $request->header('X-Fonnte-Secret')
                 ?? $request->input('secret')
                 ?? $request->input('token');
@@ -116,7 +123,7 @@ class FonnteAdapter implements MessagingProviderInterface
     {
         $sender = (string) ($request->input('sender') ?? $request->input('from') ?? '');
         $message = (string) ($request->input('message') ?? $request->input('text') ?? '');
-        $id = (string) ($request->input('id') ?? $request->input('message_id') ?? md5($sender . $message . now()->timestamp));
+        $id = (string) ($request->input('id') ?? $request->input('message_id') ?? md5($sender.$message.now()->timestamp));
         $timestamp = (string) ($request->input('timestamp') ?? now()->toISOString());
 
         return new IncomingMessage(
@@ -129,4 +136,3 @@ class FonnteAdapter implements MessagingProviderInterface
         );
     }
 }
-
