@@ -18,9 +18,9 @@ class PhoneNumberNormalizer
 
         // If starts with 08..., convert to 628...
         if (str_starts_with($digits, '08')) {
-            $digits = '62' . substr($digits, 1);
+            $digits = '62'.substr($digits, 1);
         } elseif (str_starts_with($digits, '8')) {
-            $digits = '62' . $digits;
+            $digits = '62'.$digits;
         }
 
         return $digits;
@@ -32,8 +32,8 @@ class PhoneNumberNormalizer
     public static function isValid(string $number): bool
     {
         $normalized = self::normalize($number);
+
         // Indonesian mobile numbers start with 628 and have 10 to 14 digits
         return (bool) preg_match('/^628\d{8,12}$/', $normalized);
     }
 }
-
