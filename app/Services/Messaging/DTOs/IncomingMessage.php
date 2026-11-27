@@ -5,7 +5,7 @@ namespace App\Services\Messaging\DTOs;
 class IncomingMessage
 {
     /**
-     * @param array<string, mixed> $rawPayload
+     * @param  array<string, mixed>  $rawPayload
      */
     public function __construct(
         public readonly string $messageId,
@@ -16,4 +16,3 @@ class IncomingMessage
         public readonly array $rawPayload = []
     ) {}
 }
-
