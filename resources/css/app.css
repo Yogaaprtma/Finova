@@ -207,3 +207,25 @@
         padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0.75rem));
     }
 }
+
+/* Native styled progress bar */
+.finova-progress {
+    appearance: none;
+    border: 0 solid;
+    overflow: clip;
+    border-radius: 1e5px;
+    background: var(--progress-track, var(--muted));
+}
+.finova-progress::-webkit-progress-bar {
+    background: transparent;
+}
+.finova-progress::-webkit-progress-value {
+    background: var(--progress-fill, var(--primary));
+    border-radius: 1e5px;
+    transition: inline-size 0.3s ease;
+}
+.finova-progress::-moz-progress-bar {
+    background: var(--progress-fill, var(--primary));
+    border-radius: 1e5px;
+    transition: inline-size 0.3s ease;
+}
