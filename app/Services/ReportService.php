@@ -6,7 +6,6 @@ use App\Enums\TransactionType;
 use App\Models\NetWorthSnapshot;
 use App\Models\Transaction;
 use Carbon\Carbon;
-use Illuminate\Support\Collection;
 
 class ReportService
 {
@@ -29,37 +28,37 @@ class ReportService
             case 'this_month':
                 $start = $now->copy()->startOfMonth();
                 $end = $now->copy()->endOfMonth();
-                $label = 'This Month (' . $now->translatedFormat('F Y') . ')';
+                $label = 'This Month ('.$now->translatedFormat('F Y').')';
                 break;
 
             case 'last_month':
                 $start = $now->copy()->subMonth()->startOfMonth();
                 $end = $now->copy()->subMonth()->endOfMonth();
-                $label = 'Last Month (' . $start->translatedFormat('F Y') . ')';
+                $label = 'Last Month ('.$start->translatedFormat('F Y').')';
                 break;
 
             case 'last_3_months':
                 $start = $now->copy()->subMonths(2)->startOfMonth();
                 $end = $now->copy()->endOfMonth();
-                $label = 'Last 3 Months (' . $start->format('M Y') . ' - ' . $end->format('M Y') . ')';
+                $label = 'Last 3 Months ('.$start->format('M Y').' - '.$end->format('M Y').')';
                 break;
 
             case 'last_6_months':
                 $start = $now->copy()->subMonths(5)->startOfMonth();
                 $end = $now->copy()->endOfMonth();
-                $label = 'Last 6 Months (' . $start->format('M Y') . ' - ' . $end->format('M Y') . ')';
+                $label = 'Last 6 Months ('.$start->format('M Y').' - '.$end->format('M Y').')';
                 break;
 
             case 'ytd':
                 $start = $now->copy()->startOfYear();
                 $end = $now->copy()->endOfMonth();
-                $label = 'Year to Date (' . $now->format('Y') . ')';
+                $label = 'Year to Date ('.$now->format('Y').')';
                 break;
 
             case 'last_year':
                 $start = $now->copy()->subYear()->startOfYear();
                 $end = $now->copy()->subYear()->endOfYear();
-                $label = 'Last Year (' . $start->format('Y') . ')';
+                $label = 'Last Year ('.$start->format('Y').')';
                 break;
 
             case 'all_time':
@@ -71,7 +70,7 @@ class ReportService
             case 'custom':
                 $start = $customStart ? Carbon::parse($customStart)->startOfDay() : $now->copy()->startOfMonth();
                 $end = $customEnd ? Carbon::parse($customEnd)->endOfDay() : $now->copy()->endOfMonth();
-                $label = $start->format('d M Y') . ' - ' . $end->format('d M Y');
+                $label = $start->format('d M Y').' - '.$end->format('d M Y');
                 break;
 
             default:
@@ -105,7 +104,7 @@ class ReportService
 
         $transactionsQuery = Transaction::where('user_id', $userId)
             ->where('date', '>=', $startDate->toDateString())
-            ->where('date', '<=', $endDate->toDateString() . ' 23:59:59')
+            ->where('date', '<=', $endDate->toDateString().' 23:59:59')
             ->whereIn('type', [TransactionType::INCOME, TransactionType::EXPENSE])
             ->when($accountId, function ($query) use ($accountId) {
                 $query->whereHas('entries', function ($q) use ($accountId) {
@@ -217,7 +216,7 @@ class ReportService
         // Cash flow focuses on actual cash inflow vs outflow (Income vs Expense)
         $transactions = Transaction::where('user_id', $userId)
             ->where('date', '>=', $startDate->toDateString())
-            ->where('date', '<=', $endDate->toDateString() . ' 23:59:59')
+            ->where('date', '<=', $endDate->toDateString().' 23:59:59')
             ->whereIn('type', [TransactionType::INCOME, TransactionType::EXPENSE])
             ->when($accountId, function ($query) use ($accountId) {
                 $query->whereHas('entries', function ($q) use ($accountId) {
@@ -308,7 +307,7 @@ class ReportService
 
         $transactions = Transaction::where('user_id', $userId)
             ->where('date', '>=', $startDate->toDateString())
-            ->where('date', '<=', $endDate->toDateString() . ' 23:59:59')
+            ->where('date', '<=', $endDate->toDateString().' 23:59:59')
             ->where('type', TransactionType::EXPENSE)
             ->when($accountId, function ($query) use ($accountId) {
                 $query->whereHas('entries', function ($q) use ($accountId) {
@@ -412,7 +411,7 @@ class ReportService
         if (! $hasToday) {
             $points[] = [
                 'date' => $todayStr,
-                'label' => now()->format('d M Y') . ' (Today)',
+                'label' => now()->format('d M Y').' (Today)',
                 'net_worth' => (int) $liveNetWorth['net_worth'],
                 'total_cash' => (int) $liveNetWorth['total_cash'],
                 'total_investments' => (int) $liveNetWorth['total_investments'],
