@@ -33,6 +33,7 @@ class TransactionService
                 'description' => $data['description'],
                 'notes' => $data['notes'] ?? null,
                 'source' => $data['source'] ?? 'manual',
+                'is_confirmed' => $data['is_confirmed'] ?? true,
             ]);
 
             // Income: Credit to the asset/cash account (increases balance)
@@ -68,6 +69,7 @@ class TransactionService
                 'description' => $data['description'],
                 'notes' => $data['notes'] ?? null,
                 'source' => $data['source'] ?? 'manual',
+                'is_confirmed' => $data['is_confirmed'] ?? true,
             ]);
 
             // Expense: Debit from the asset/cash account (decreases balance)
@@ -106,6 +108,7 @@ class TransactionService
                 'description' => $data['description'],
                 'notes' => $data['notes'] ?? null,
                 'source' => $data['source'] ?? 'manual',
+                'is_confirmed' => $data['is_confirmed'] ?? true,
             ]);
 
             // Debit from source account
