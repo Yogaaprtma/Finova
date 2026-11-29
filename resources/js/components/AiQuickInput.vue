@@ -18,15 +18,21 @@ import {
 } from '@lucide/vue';
 import { ref, reactive, computed, onBeforeUnmount } from 'vue';
 
-const props = defineProps<{
-    accounts?: Array<{ id: string; name: string; type?: string }>;
-    categories?: Array<{
-        id: string;
-        name: string;
-        slug?: string;
-        type?: string;
-    }>;
-}>();
+const props = withDefaults(
+    defineProps<{
+        accounts?: Array<{ id: string; name: string; type?: string }>;
+        categories?: Array<{
+            id: string;
+            name: string;
+            slug?: string;
+            type?: string;
+        }>;
+        compact?: boolean;
+    }>(),
+    {
+        compact: false,
+    },
+);
 
 const emit = defineEmits<{
     (e: 'transaction-created'): void;
@@ -362,20 +368,32 @@ const labelClass = 'text-xs font-medium text-muted-foreground';
 <template>
     <section
         aria-labelledby="ai-quick-input-title"
-        class="rounded-xl border bg-card"
+        :class="[
+            'rounded-xl border bg-card',
+            compact
+                ? 'flex h-full flex-col justify-between p-5 sm:p-6'
+                : 'p-4 sm:p-5',
+        ]"
     >
-        <div class="p-4 sm:p-5">
+        <div>
             <!-- Header -->
-            <div class="mb-3">
-                <h2
-                    id="ai-quick-input-title"
-                    class="text-sm font-semibold text-foreground"
+            <div class="mb-3.5 flex items-start justify-between gap-2">
+                <div>
+                    <h2
+                        id="ai-quick-input-title"
+                        class="text-base font-semibold tracking-tight text-foreground"
+                    >
+                        Catat cepat
+                    </h2>
+                    <p class="mt-0.5 text-xs text-muted-foreground">
+                        Ketik transaksi seperti chat, kolom terisi otomatis.
+                    </p>
+                </div>
+                <span
+                    class="shrink-0 rounded-md border bg-muted/50 px-2 py-0.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase"
                 >
-                    Catat cepat
-                </h2>
-                <p class="text-xs text-muted-foreground">
-                    Tulis transaksi seperti biasa, kolomnya terisi otomatis.
-                </p>
+                    Auto-fill
+                </span>
             </div>
 
             <!-- Input composer -->
@@ -393,36 +411,61 @@ const labelClass = 'text-xs font-medium text-muted-foreground';
                     enterkeyhint="send"
                     :disabled="isParsing"
                     placeholder="Contoh: beli kopi 20rb pakai GoPay"
-                    class="h-11 w-full rounded-lg border border-input bg-background py-2 pr-14 pl-3.5 text-base transition placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+                    :class="[
+                        'h-11 w-full rounded-xl border border-input bg-muted/35 py-2 pl-3.5 text-base transition placeholder:text-muted-foreground/70 hover:bg-muted/50 focus-visible:border-primary focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm',
+                        inputMessage.trim() && !isParsing
+                            ? 'pr-24 sm:pr-24'
+                            : 'pr-12',
+                    ]"
                 />
-                <button
-                    type="submit"
-                    :disabled="isParsing"
-                    aria-label="Proses dengan AI"
-                    class="absolute top-1/2 right-1 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md bg-primary text-primary-foreground transition after:absolute after:-inset-1 after:content-[''] hover:bg-primary/90 active:scale-95 disabled:opacity-60"
+                <div
+                    class="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-1.5"
                 >
-                    <Loader2 v-if="isParsing" class="h-4 w-4 animate-spin" />
-                    <SendHorizontal v-else class="h-4 w-4" aria-hidden="true" />
-                </button>
+                    <kbd
+                        v-if="inputMessage.trim() && !isParsing"
+                        class="hidden h-6 items-center rounded border bg-background px-1.5 text-[10px] font-medium text-muted-foreground sm:inline-flex"
+                    >
+                        Enter
+                    </kbd>
+                    <button
+                        type="submit"
+                        :disabled="isParsing"
+                        aria-label="Proses dengan AI"
+                        class="relative flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground transition after:absolute after:-inset-1 after:content-[''] hover:bg-primary/90 active:scale-95 disabled:opacity-60"
+                    >
+                        <Loader2
+                            v-if="isParsing"
+                            class="h-4 w-4 animate-spin"
+                        />
+                        <SendHorizontal
+                            v-else
+                            class="h-4 w-4"
+                            aria-hidden="true"
+                        />
+                    </button>
+                </div>
             </form>
 
             <!-- Quick suggestions (scrollable chips on mobile) -->
-            <div
-                v-if="!parsedResult && !isParsing"
-                class="mt-3 -mr-4 flex [scrollbar-width:none] items-center gap-2 overflow-x-auto pr-4 pb-1 sm:mr-0 sm:flex-wrap sm:overflow-visible sm:pr-0 [&::-webkit-scrollbar]:hidden"
-            >
-                <span class="shrink-0 text-xs text-muted-foreground">
-                    Coba:
-                </span>
-                <button
-                    v-for="prompt in quickPrompts"
-                    :key="prompt"
-                    type="button"
-                    @click="setPrompt(prompt)"
-                    class="inline-flex h-8 shrink-0 items-center rounded-md bg-muted px-3 text-xs text-muted-foreground transition hover:bg-accent hover:text-foreground active:scale-95"
+            <div v-if="!parsedResult && !isParsing" class="mt-3">
+                <div
+                    class="flex [scrollbar-width:none] items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
                 >
-                    {{ prompt }}
-                </button>
+                    <span
+                        class="mr-0.5 shrink-0 text-[11px] font-medium text-muted-foreground"
+                    >
+                        Coba:
+                    </span>
+                    <button
+                        v-for="prompt in quickPrompts"
+                        :key="prompt"
+                        type="button"
+                        @click="setPrompt(prompt)"
+                        class="inline-flex h-7 shrink-0 items-center rounded-lg border border-border/70 bg-muted/35 px-2.5 text-xs font-medium text-muted-foreground transition hover:border-border hover:bg-accent hover:text-foreground active:scale-95"
+                    >
+                        {{ prompt }}
+                    </button>
+                </div>
             </div>
 
             <!-- Loading state -->
@@ -439,7 +482,7 @@ const labelClass = 'text-xs font-medium text-muted-foreground';
             <div
                 v-if="savedMessage"
                 role="status"
-                class="mt-4 flex items-center gap-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 text-sm font-medium text-emerald-700 dark:text-emerald-300"
+                class="mt-4 flex items-center gap-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs font-medium text-emerald-700 dark:text-emerald-300"
             >
                 <CheckCircle2 class="h-4 w-4 shrink-0" />
                 {{ savedMessage }}
@@ -449,7 +492,7 @@ const labelClass = 'text-xs font-medium text-muted-foreground';
             <div
                 v-if="parseError"
                 role="alert"
-                class="mt-4 flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/10 p-3.5 text-sm text-destructive"
+                class="mt-4 flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-xs text-destructive"
             >
                 <XCircle class="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{{ parseError }}</span>
@@ -459,7 +502,7 @@ const labelClass = 'text-xs font-medium text-muted-foreground';
             <article
                 v-if="parsedResult"
                 aria-live="polite"
-                class="mt-4 overflow-hidden rounded-2xl border bg-background shadow-sm"
+                class="mt-4 overflow-hidden rounded-xl border bg-background"
             >
                 <!-- Type strip + confidence -->
                 <header
@@ -516,7 +559,7 @@ const labelClass = 'text-xs font-medium text-muted-foreground';
                 <div class="space-y-3 px-4 pt-4 pb-3">
                     <div>
                         <p
-                            class="text-3xl font-extrabold tracking-tight tabular-nums"
+                            class="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl"
                             :class="typeMeta.amount"
                         >
                             {{ typeMeta.sign
@@ -733,7 +776,7 @@ const labelClass = 'text-xs font-medium text-muted-foreground';
                         type="button"
                         @click="handleConfirm"
                         :disabled="isConfirming || editForm.amount <= 0"
-                        class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/25 transition hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50 sm:h-10"
+                        class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 active:scale-[0.98] disabled:opacity-50 sm:h-10"
                     >
                         <Loader2
                             v-if="isConfirming"
@@ -745,5 +788,18 @@ const labelClass = 'text-xs font-medium text-muted-foreground';
                 </footer>
             </article>
         </div>
+
+        <p
+            v-if="
+                compact &&
+                !parsedResult &&
+                !isParsing &&
+                !savedMessage &&
+                !parseError
+            "
+            class="mt-4 border-t pt-3 text-[11px] text-muted-foreground"
+        >
+            Mendukung pemasukan, pengeluaran, dan transfer antar rekening.
+        </p>
     </section>
 </template>
