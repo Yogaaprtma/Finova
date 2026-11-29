@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+    ArrowRightLeft,
     Banknote,
     Gift,
     TrendingUp,
@@ -30,6 +31,7 @@ const props = defineProps<{
 }>();
 
 const LUCIDE_ICONS: Record<string, any> = {
+    'arrow-right-left': ArrowRightLeft,
     banknote: Banknote,
     gift: Gift,
     'trending-up': TrendingUp,
