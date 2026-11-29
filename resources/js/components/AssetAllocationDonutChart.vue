@@ -1,9 +1,29 @@
 <script setup lang="ts">
 import { Chart, registerables } from 'chart.js';
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import MoneyDisplay from '@/components/MoneyDisplay.vue';
 
 Chart.register(...registerables);
+
+const ALLOCATION_LABEL_MAP: Record<string, string> = {
+    'Cash & Bank': 'Kas & Bank',
+    Stocks: 'Saham',
+    'Mutual Funds': 'Reksa Dana',
+    Crypto: 'Kripto',
+    Cryptocurrency: 'Kripto',
+    'Other Investment': 'Investasi Lainnya',
+    'Gold & Precious Metals': 'Emas & Logam Mulia',
+    'Property & Vehicles': 'Properti & Kendaraan',
+    'Property / Real Estate': 'Properti',
+    Vehicles: 'Kendaraan',
+    'Other Asset': 'Aset Lainnya',
+    Other: 'Lainnya',
+    Others: 'Lainnya',
+    'No Assets': 'Belum Ada Aset',
+};
+
+const translateLabel = (label?: string | null) =>
+    label ? (ALLOCATION_LABEL_MAP[label] ?? label) : 'Lainnya';
 
 const props = withDefaults(
     defineProps<{
@@ -20,22 +40,48 @@ const props = withDefaults(
             total: number;
         };
         showLegend?: boolean;
+        stacked?: boolean;
     }>(),
     {
         showLegend: true,
+        stacked: false,
     },
+);
+
+const localizedLabels = computed(() =>
+    (props.allocation?.labels ?? []).map((label) => translateLabel(label)),
+);
+const localizedItems = computed(() =>
+    (props.allocation?.items ?? []).map((item) => ({
+        ...item,
+        label: translateLabel(item.label),
+    })),
 );
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 let chartInstance: Chart | null = null;
+let themeObserver: MutationObserver | null = null;
 
-const renderChart = () => {
+const cssVar = (name: string, fallback: string): string => {
+    if (typeof window === 'undefined') {
+        return fallback;
+    }
+
+    const value = getComputedStyle(document.documentElement)
+        .getPropertyValue(name)
+        .trim();
+
+    return value || fallback;
+};
+
+const renderChart = (animate = true) => {
     if (!canvasRef.value) {
         return;
     }
 
     if (chartInstance) {
         chartInstance.destroy();
+        chartInstance = null;
     }
 
     const ctx = canvasRef.value.getContext('2d');
@@ -44,37 +90,54 @@ const renderChart = () => {
         return;
     }
 
+    const hasData =
+        props.allocation.total > 0 &&
+        props.allocation.values.some((v) => v > 0);
+    const hasMultipleSlices = props.allocation.values.length > 1 && hasData;
+
+    const cardColor = cssVar('--card', '#ffffff');
+    const textStrong = cssVar('--foreground', '#1e212b');
+    const textMuted = cssVar('--muted-foreground', '#6b7280');
+    const lineColor = cssVar('--border', '#e5e7eb');
+    const tooltipBg = cssVar('--popover', '#ffffff');
+
     chartInstance = new Chart(ctx, {
         type: 'doughnut',
         data: {
-            labels: props.allocation.labels,
+            labels: hasData ? localizedLabels.value : [],
             datasets: [
                 {
-                    data: props.allocation.values,
-                    backgroundColor: props.allocation.colors,
-                    borderColor: 'transparent',
-                    borderWidth: 2,
-                    hoverOffset: 4,
+                    data: hasData ? props.allocation.values : [1],
+                    backgroundColor: hasData
+                        ? props.allocation.colors
+                        : [lineColor],
+                    borderColor: hasMultipleSlices ? cardColor : 'transparent',
+                    borderWidth: hasMultipleSlices ? 2.5 : 0,
+                    hoverOffset: hasData ? 4 : 0,
                 },
             ],
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            cutout: '72%',
+            cutout: '74%',
+            animation: animate ? { duration: 450 } : false,
+            layout: { padding: 4 },
             plugins: {
                 legend: {
-                    display: false, // Custom legend below
+                    display: false,
                 },
                 tooltip: {
-                    enabled: props.allocation.total > 0,
-                    backgroundColor: 'rgba(15, 23, 42, 0.95)',
-                    titleColor: '#fff',
-                    bodyColor: '#e2e8f0',
+                    enabled: hasData,
+                    backgroundColor: tooltipBg,
+                    titleColor: textStrong,
+                    bodyColor: textMuted,
+                    borderColor: lineColor,
+                    borderWidth: 1,
                     padding: 10,
                     cornerRadius: 8,
                     callbacks: {
-                        label: function (context) {
+                        label: (context) => {
                             const val = Number(context.parsed);
                             const total = props.allocation.total || 1;
                             const pct = ((val / total) * 100).toFixed(1);
@@ -101,9 +164,17 @@ watch(
 
 onMounted(() => {
     renderChart();
+
+    themeObserver = new MutationObserver(() => renderChart(false));
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class'],
+    });
 });
 
 onBeforeUnmount(() => {
+    themeObserver?.disconnect();
+
     if (chartInstance) {
         chartInstance.destroy();
     }
@@ -111,69 +182,98 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div
-        :class="[
-            'flex items-center justify-center',
-            showLegend
-                ? 'flex-col gap-6 sm:flex-row sm:justify-between'
-                : 'w-full',
-        ]"
-    >
-        <!-- Donut Canvas with Center Stats -->
+    <div class="@container w-full">
         <div
             :class="[
-                'relative flex shrink-0 items-center justify-center',
-                showLegend ? 'h-52 w-52' : 'h-60 w-60',
+                'flex items-center justify-center',
+                showLegend
+                    ? stacked
+                        ? 'flex-col gap-6 @lg:flex-row @lg:gap-7'
+                        : 'flex-col gap-6 @md:flex-row @md:justify-between'
+                    : '',
             ]"
         >
-            <canvas ref="canvasRef"></canvas>
+            <!-- Donut Canvas with Center Stats -->
             <div
-                class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center"
+                :class="[
+                    'relative flex shrink-0 items-center justify-center',
+                    showLegend ? (stacked ? 'size-44' : 'size-48') : 'size-60',
+                ]"
             >
-                <span class="text-xs font-medium text-muted-foreground"
-                    >Total Assets</span
+                <canvas ref="canvasRef"></canvas>
+                <div
+                    class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center"
                 >
-                <span class="mt-0.5 text-base font-bold tracking-tight">
-                    <MoneyDisplay :amount="allocation.total" />
-                </span>
-            </div>
-        </div>
-
-        <!-- Legend Items -->
-        <div
-            v-if="showLegend"
-            class="flex w-full flex-1 flex-col justify-center gap-2.5"
-        >
-            <div
-                v-if="allocation.items.length === 0"
-                class="py-4 text-center text-sm text-muted-foreground sm:text-left"
-            >
-                No active assets or cash balances found. Add an account or asset
-                to see allocation.
-            </div>
-            <div
-                v-for="item in allocation.items"
-                :key="item.label"
-                class="flex items-center justify-between text-sm"
-            >
-                <div class="flex min-w-0 items-center gap-2">
-                    <span
-                        class="h-3 w-3 shrink-0 rounded-full"
-                        :style="{ backgroundColor: item.color }"
-                    ></span>
-                    <span class="truncate font-medium text-foreground">{{
-                        item.label
-                    }}</span>
-                </div>
-                <div class="flex shrink-0 items-center gap-3 text-right">
-                    <span class="font-semibold text-foreground">
-                        <MoneyDisplay :amount="item.value" />
+                    <span class="text-[11px] font-medium text-muted-foreground">
+                        Total Aset
                     </span>
                     <span
-                        class="w-12 text-xs font-medium text-muted-foreground"
+                        class="mt-0.5 text-sm font-semibold tracking-tight tabular-nums sm:text-base"
                     >
-                        {{ item.percentage }}%
+                        <MoneyDisplay :amount="allocation?.total ?? 0" />
                     </span>
+                </div>
+            </div>
+
+            <!-- Legend Items -->
+            <div
+                v-if="showLegend"
+                class="flex w-full min-w-0 flex-1 flex-col justify-center gap-3"
+            >
+                <div
+                    v-if="localizedItems.length === 0"
+                    class="rounded-lg bg-muted/40 px-4 py-3 text-center text-xs text-muted-foreground @lg:text-left"
+                >
+                    Belum ada aset atau saldo rekening aktif. Tambahkan rekening
+                    atau aset untuk melihat alokasi.
+                </div>
+
+                <div
+                    v-for="item in localizedItems"
+                    :key="item.label"
+                    class="space-y-1.5"
+                >
+                    <div
+                        class="flex items-center justify-between gap-3 text-sm"
+                    >
+                        <div class="flex min-w-0 items-center gap-2">
+                            <span
+                                class="size-2.5 shrink-0 rounded-full"
+                                :style="{ backgroundColor: item.color }"
+                                aria-hidden="true"
+                            ></span>
+                            <span
+                                class="truncate text-xs font-medium text-foreground sm:text-sm"
+                            >
+                                {{ item.label }}
+                            </span>
+                        </div>
+                        <div
+                            class="flex shrink-0 items-center gap-2.5 text-right tabular-nums"
+                        >
+                            <span
+                                class="text-xs font-semibold text-foreground sm:text-sm"
+                            >
+                                <MoneyDisplay :amount="item.value" />
+                            </span>
+                            <span
+                                class="w-11 text-xs font-medium text-muted-foreground"
+                            >
+                                {{ item.percentage }}%
+                            </span>
+                        </div>
+                    </div>
+                    <div
+                        class="h-1 w-full overflow-hidden rounded-full bg-muted"
+                    >
+                        <div
+                            class="h-full rounded-full transition-all duration-300"
+                            :style="{
+                                width: `${Math.min(100, item.percentage)}%`,
+                                backgroundColor: item.color,
+                            }"
+                        ></div>
+                    </div>
                 </div>
             </div>
         </div>
