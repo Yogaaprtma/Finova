@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { getCurrencySymbol } from '@/lib/accounts';
 
 const props = withDefaults(
     defineProps<{
@@ -28,6 +29,8 @@ const props = withDefaults(
 const emit = defineEmits<{
     (e: 'update:modelValue', value: number | null): void;
 }>();
+
+const currencyPrefix = computed(() => getCurrencySymbol(props.currency));
 
 const isFocused = ref(false);
 
@@ -189,7 +192,7 @@ const onInput = (event: Event) => {
             <div
                 class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-2xl font-semibold text-muted-foreground"
             >
-                Rp
+                {{ currencyPrefix }}
             </div>
             <input
                 :id="id"
@@ -209,9 +212,9 @@ const onInput = (event: Event) => {
         <!-- Default Input Style (for Account forms, etc.) -->
         <div v-else class="relative">
             <div
-                class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm font-medium text-muted-foreground"
+                class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-medium text-muted-foreground"
             >
-                Rp
+                {{ currencyPrefix }}
             </div>
             <input
                 :id="id"
@@ -224,7 +227,7 @@ const onInput = (event: Event) => {
                 :placeholder="placeholder"
                 :disabled="disabled"
                 :required="required"
-                class="flex h-10 w-full rounded-md border border-input bg-background py-2 pr-3 pl-11 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                class="flex h-11 w-full rounded-lg border border-input bg-background py-2 pr-3.5 pl-11 text-base ring-offset-background transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:text-sm"
             />
         </div>
     </div>
