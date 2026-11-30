@@ -4,7 +4,7 @@ import {
     ChevronRight,
     PieChart,
     Plus,
-    Search,
+    Search as SearchIcon,
     TrendingDown,
     TrendingUp,
     X,
@@ -77,7 +77,7 @@ const tabRefs = ref<Partial<Record<TabKey, HTMLButtonElement>>>({});
 const tabs = computed(() => [
     {
         id: 'all' as const,
-        label: 'Semua Aset',
+        label: 'Semua',
         count: props.overview.all_assets.length,
     },
     {
@@ -87,7 +87,7 @@ const tabs = computed(() => [
     },
     {
         id: 'other' as const,
-        label: 'Aset Riil & Logam Mulia',
+        label: 'Aset Riil',
         count: props.overview.other_assets.length,
     },
 ]);
@@ -317,15 +317,11 @@ const resetFilters = () => {
                     </div>
 
                     <!-- Proportion Bar -->
-                    <div>
+                    <div v-if="allocationBars.length > 0">
                         <div
                             class="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-muted"
                             role="img"
-                            :aria-label="
-                                allocationBars.length > 0
-                                    ? `Komposisi aset: ${allocationBars.map((b) => `${b.localizedLabel} ${b.percentage}%`).join(', ')}`
-                                    : 'Belum ada komposisi aset'
-                            "
+                            :aria-label="`Komposisi aset: ${allocationBars.map((b) => `${b.localizedLabel} ${b.percentage}%`).join(', ')}`"
                         >
                             <div
                                 v-for="bar in allocationBars"
@@ -339,7 +335,6 @@ const resetFilters = () => {
                         </div>
 
                         <div
-                            v-if="allocationBars.length > 0"
                             class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground"
                         >
                             <span
@@ -363,9 +358,9 @@ const resetFilters = () => {
 
                 <!-- 3-Column Hairline Metrics Strip -->
                 <div
-                    class="grid grid-cols-1 gap-px border-t bg-border @md:grid-cols-3"
+                    class="grid grid-cols-2 gap-px border-t bg-border @md:grid-cols-3"
                 >
-                    <div class="bg-card px-5 py-3.5">
+                    <div class="bg-card px-4 py-3.5 sm:px-5">
                         <p class="text-xs font-medium text-muted-foreground">
                             Aset Investasi
                         </p>
@@ -402,7 +397,7 @@ const resetFilters = () => {
                         </p>
                     </div>
 
-                    <div class="bg-card px-5 py-3.5">
+                    <div class="bg-card px-4 py-3.5 sm:px-5">
                         <p class="text-xs font-medium text-muted-foreground">
                             Aset Riil &amp; Emas
                         </p>
@@ -420,20 +415,35 @@ const resetFilters = () => {
                         </p>
                     </div>
 
-                    <div class="bg-card px-5 py-3.5">
-                        <p class="text-xs font-medium text-muted-foreground">
-                            Modal Diinvestasikan
-                        </p>
-                        <p
-                            class="mt-1 text-base font-semibold tracking-tight tabular-nums"
-                        >
-                            <MoneyDisplay
-                                :amount="overview.metrics.total_cost_basis"
-                            />
-                        </p>
-                        <p class="mt-0.5 text-xs text-muted-foreground">
-                            Total harga perolehan
-                        </p>
+                    <div
+                        class="col-span-2 flex items-center justify-between gap-3 bg-card px-4 py-3.5 sm:px-5 @md:col-span-1 @md:block"
+                    >
+                        <div>
+                            <p
+                                class="text-xs font-medium text-muted-foreground"
+                            >
+                                Modal Diinvestasikan
+                            </p>
+                            <p
+                                class="mt-0.5 text-xs text-muted-foreground @md:hidden"
+                            >
+                                Total harga perolehan
+                            </p>
+                        </div>
+                        <div class="text-right @md:text-left">
+                            <p
+                                class="text-base font-semibold tracking-tight tabular-nums @md:mt-1"
+                            >
+                                <MoneyDisplay
+                                    :amount="overview.metrics.total_cost_basis"
+                                />
+                            </p>
+                            <p
+                                class="mt-0.5 hidden text-xs text-muted-foreground @md:block"
+                            >
+                                Total harga perolehan
+                            </p>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -483,19 +493,25 @@ const resetFilters = () => {
         <!-- Daftar Aset -->
         <section aria-labelledby="daftar-aset-heading" class="space-y-4">
             <div
-                class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between"
+                class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
             >
-                <div>
+                <div class="flex items-center justify-between gap-2">
                     <h2
                         id="daftar-aset-heading"
                         class="text-lg font-semibold tracking-tight"
                     >
                         Daftar Kepemilikan Aset
                     </h2>
+                    <span
+                        class="inline-flex items-center rounded-full border bg-card px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums lg:hidden"
+                    >
+                        {{ filteredAssets.length }} aset
+                    </span>
                 </div>
 
                 <!-- Filter & Search Controls -->
-                <search
+                <div
+                    role="search"
                     aria-label="Filter kategori dan pencarian aset"
                     class="flex flex-col gap-2.5 sm:flex-row sm:items-center"
                 >
@@ -503,7 +519,7 @@ const resetFilters = () => {
                     <div
                         role="tablist"
                         aria-label="Filter jenis aset"
-                        class="flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-border sm:rounded-lg sm:border sm:border-b-0 sm:bg-muted/40 sm:p-1"
+                        class="flex w-full flex-nowrap items-center overflow-x-auto border-b border-border sm:w-auto sm:gap-1 sm:rounded-lg sm:border sm:bg-muted/40 sm:p-1"
                     >
                         <button
                             v-for="(tab, index) in tabs"
@@ -523,7 +539,7 @@ const resetFilters = () => {
                             :tabindex="activeTab === tab.id ? 0 : -1"
                             @click="selectTab(tab.id)"
                             @keydown="handleTabKeydown($event, index)"
-                            class="relative inline-flex h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:h-8 sm:rounded-md"
+                            class="relative inline-flex h-11 flex-1 shrink-0 items-center justify-center gap-1.5 px-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:h-8 sm:flex-none sm:rounded-md sm:px-3"
                             :class="
                                 activeTab === tab.id
                                     ? 'text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary sm:bg-background sm:shadow-xs sm:after:hidden'
@@ -546,7 +562,7 @@ const resetFilters = () => {
 
                     <!-- Search Field (16px minimum on mobile to prevent iOS zoom) -->
                     <div class="relative w-full sm:w-64">
-                        <Search
+                        <SearchIcon
                             class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                             aria-hidden="true"
                         />
@@ -568,7 +584,7 @@ const resetFilters = () => {
                             <X class="size-4" aria-hidden="true" />
                         </button>
                     </div>
-                </search>
+                </div>
             </div>
 
             <!-- Tab Panel Content -->
@@ -796,7 +812,7 @@ const resetFilters = () => {
                     v-else
                     class="flex flex-col items-center justify-center rounded-xl border border-dashed bg-card px-6 py-12 text-center"
                 >
-                    <Search
+                    <SearchIcon
                         class="mb-3 size-8 text-muted-foreground/60"
                         aria-hidden="true"
                     />
