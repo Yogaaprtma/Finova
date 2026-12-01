@@ -1,24 +1,39 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
-    PlusCircle,
-    Search,
-    Filter,
     ArrowRightLeft,
+    Loader2,
+    Plus,
+    Search as SearchIcon,
+    SlidersHorizontal,
     X,
-    AlertCircle,
 } from '@lucide/vue';
 import dayjs from 'dayjs';
-import { computed, ref, reactive } from 'vue';
+import 'dayjs/locale/id';
+import { computed, nextTick, reactive, ref } from 'vue';
 import AiQuickInput from '@/components/AiQuickInput.vue';
-import EmptyState from '@/components/EmptyState.vue';
+import MoneyDisplay from '@/components/MoneyDisplay.vue';
 import TransactionRow from '@/components/TransactionRow.vue';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    formatTransactionDate,
+    formatTransactionDayHeading,
+    getTransactionTypeMeta,
+    translatePaginationLabel,
+} from '@/lib/transactions';
 
 defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'Transactions',
+                title: 'Transaksi',
                 href: '/transactions',
             },
         ],
@@ -26,7 +41,13 @@ defineOptions({
 });
 
 const props = defineProps<{
-    transactions: any;
+    transactions: {
+        data: any[];
+        links?: Array<{ url: string | null; label: string; active: boolean }>;
+        from?: number | null;
+        to?: number | null;
+        total?: number;
+    };
     filters?: {
         search?: string;
         type?: string;
@@ -48,22 +69,129 @@ const formFilters = reactive({
     end_date: props.filters?.end_date || '',
 });
 
-const showFilterDrawer = ref(false);
+const hasSecondaryFilters = computed(() =>
+    Boolean(
+        formFilters.category_id ||
+        formFilters.account_id ||
+        formFilters.start_date ||
+        formFilters.end_date ||
+        (formFilters.type &&
+            !['', 'expense', 'income', 'transfer'].includes(formFilters.type)),
+    ),
+);
+
+const secondaryFilterCount = computed(() => {
+    let count = 0;
+
+    if (formFilters.account_id) {
+        count += 1;
+    }
+
+    if (formFilters.category_id) {
+        count += 1;
+    }
+
+    if (formFilters.start_date) {
+        count += 1;
+    }
+
+    if (formFilters.end_date) {
+        count += 1;
+    }
+
+    if (
+        formFilters.type &&
+        !['expense', 'income', 'transfer'].includes(formFilters.type)
+    ) {
+        count += 1;
+    }
+
+    return count;
+});
+
+const showFilterPanel = ref(hasSecondaryFilters.value);
 const deleteTarget = ref<any | null>(null);
+const isDeleting = ref(false);
+
+type QuickTabKey = '' | 'expense' | 'income' | 'transfer';
+
+const tabRefs = ref<Partial<Record<QuickTabKey, HTMLButtonElement>>>({});
+
+const typeTabs: Array<{ id: QuickTabKey; label: string; shortLabel: string }> =
+    [
+        { id: '', label: 'Semua', shortLabel: 'Semua' },
+        { id: 'expense', label: 'Pengeluaran', shortLabel: 'Keluar' },
+        { id: 'income', label: 'Pemasukan', shortLabel: 'Masuk' },
+        { id: 'transfer', label: 'Transfer', shortLabel: 'Transfer' },
+    ];
+
+const activeQuickTab = computed<QuickTabKey>(() => {
+    if (
+        formFilters.type === 'expense' ||
+        formFilters.type === 'income' ||
+        formFilters.type === 'transfer'
+    ) {
+        return formFilters.type;
+    }
+
+    return '';
+});
 
 const applyFilters = () => {
     router.get(
         '/transactions',
         {
-            search: formFilters.search || undefined,
+            search: formFilters.search.trim() || undefined,
             type: formFilters.type || undefined,
             category_id: formFilters.category_id || undefined,
             account_id: formFilters.account_id || undefined,
             start_date: formFilters.start_date || undefined,
             end_date: formFilters.end_date || undefined,
         },
-        { preserveState: true, replace: true },
+        { preserveState: true, preserveScroll: true, replace: true },
     );
+};
+
+const selectTypeTab = (key: QuickTabKey, focusTab = false) => {
+    formFilters.type = key;
+    applyFilters();
+
+    if (!focusTab) {
+        return;
+    }
+
+    nextTick(() => {
+        const el = tabRefs.value[key];
+
+        if (el) {
+            el.focus();
+            el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+    });
+};
+
+const handleTabKeydown = (event: KeyboardEvent, index: number) => {
+    let nextIndex: number | null = null;
+
+    if (event.key === 'ArrowRight') {
+        nextIndex = (index + 1) % typeTabs.length;
+    } else if (event.key === 'ArrowLeft') {
+        nextIndex = (index - 1 + typeTabs.length) % typeTabs.length;
+    } else if (event.key === 'Home') {
+        nextIndex = 0;
+    } else if (event.key === 'End') {
+        nextIndex = typeTabs.length - 1;
+    }
+
+    if (nextIndex !== null) {
+        event.preventDefault();
+        selectTypeTab(typeTabs[nextIndex].id, true);
+    }
+};
+
+const clearSearch = () => {
+    formFilters.search = '';
+    applyFilters();
 };
 
 const resetFilters = () => {
@@ -76,15 +204,169 @@ const resetFilters = () => {
     applyFilters();
 };
 
-const hasActiveFilters = computed(() => {
-    return Boolean(
+const hasActiveFilters = computed(() =>
+    Boolean(
         formFilters.type ||
         formFilters.category_id ||
         formFilters.account_id ||
         formFilters.start_date ||
         formFilters.end_date ||
-        formFilters.search,
-    );
+        formFilters.search.trim(),
+    ),
+);
+
+const activeFilterChips = computed(() => {
+    const chips: Array<{ key: string; label: string; clear: () => void }> = [];
+
+    if (formFilters.search.trim()) {
+        chips.push({
+            key: 'search',
+            label: `Cari: "${formFilters.search.trim()}"`,
+            clear: () => {
+                formFilters.search = '';
+                applyFilters();
+            },
+        });
+    }
+
+    if (
+        formFilters.type &&
+        !['expense', 'income', 'transfer'].includes(formFilters.type)
+    ) {
+        chips.push({
+            key: 'type',
+            label: `Tipe: ${getTransactionTypeMeta(formFilters.type).label}`,
+            clear: () => {
+                formFilters.type = '';
+                applyFilters();
+            },
+        });
+    }
+
+    if (formFilters.account_id) {
+        const acc = props.accounts?.find(
+            (a) => a.id === formFilters.account_id,
+        );
+        chips.push({
+            key: 'account_id',
+            label: `Rekening: ${acc?.name || 'Dipilih'}`,
+            clear: () => {
+                formFilters.account_id = '';
+                applyFilters();
+            },
+        });
+    }
+
+    if (formFilters.category_id) {
+        const cat = props.categories?.find(
+            (c) => c.id === formFilters.category_id,
+        );
+        chips.push({
+            key: 'category_id',
+            label: `Kategori: ${cat?.name || 'Dipilih'}`,
+            clear: () => {
+                formFilters.category_id = '';
+                applyFilters();
+            },
+        });
+    }
+
+    if (formFilters.start_date) {
+        chips.push({
+            key: 'start_date',
+            label: `Dari: ${formatTransactionDate(formFilters.start_date)}`,
+            clear: () => {
+                formFilters.start_date = '';
+                applyFilters();
+            },
+        });
+    }
+
+    if (formFilters.end_date) {
+        chips.push({
+            key: 'end_date',
+            label: `Sampai: ${formatTransactionDate(formFilters.end_date)}`,
+            clear: () => {
+                formFilters.end_date = '';
+                applyFilters();
+            },
+        });
+    }
+
+    return chips;
+});
+
+const transactionItems = computed(() => props.transactions?.data ?? []);
+
+const pageSummary = computed(() => {
+    let income = 0;
+    let expense = 0;
+
+    for (const tx of transactionItems.value) {
+        const amt = Number(tx.amount ?? 0);
+
+        if (tx.type === 'income' || tx.type === 'asset_sale') {
+            income += amt;
+        } else if (
+            tx.type === 'expense' ||
+            tx.type === 'asset_purchase' ||
+            tx.type === 'liability_payment'
+        ) {
+            expense += amt;
+        }
+    }
+
+    return {
+        income,
+        expense,
+        net: income - expense,
+    };
+});
+
+const groupedTransactions = computed(() => {
+    const map = new Map<
+        string,
+        { key: string; heading: string; net: number; items: any[] }
+    >();
+
+    for (const tx of transactionItems.value) {
+        const key = dayjs(tx.date).format('YYYY-MM-DD');
+
+        if (!map.has(key)) {
+            map.set(key, {
+                key,
+                heading: formatTransactionDayHeading(tx.date),
+                net: 0,
+                items: [],
+            });
+        }
+
+        const group = map.get(key)!;
+        group.items.push(tx);
+
+        const amt = Number(tx.amount ?? 0);
+
+        if (tx.type === 'income' || tx.type === 'asset_sale') {
+            group.net += amt;
+        } else if (
+            tx.type === 'expense' ||
+            tx.type === 'asset_purchase' ||
+            tx.type === 'liability_payment'
+        ) {
+            group.net -= amt;
+        }
+    }
+
+    return Array.from(map.values());
+});
+
+const isDeleteDialogOpen = computed({
+    get: () => Boolean(deleteTarget.value),
+    set: (open: boolean) => {
+        if (!open) {
+            deleteTarget.value = null;
+        }
+    },
 });
 
 const handleEdit = (transaction: any) => {
@@ -100,294 +382,622 @@ const executeDelete = () => {
         return;
     }
 
+    isDeleting.value = true;
     router.delete(`/transactions/${deleteTarget.value.id}`, {
+        preserveScroll: true,
         onSuccess: () => {
             deleteTarget.value = null;
+        },
+        onFinish: () => {
+            isDeleting.value = false;
         },
     });
 };
 
-const groupedTransactions = computed(() => {
-    if (!props.transactions || !props.transactions.data) {
-        return null;
+const categoryTypeIndonesian = (type: string) => {
+    if (type === 'income') {
+        return 'Pemasukan';
     }
 
-    const groups: Record<string, any[]> = {};
+    if (type === 'expense') {
+        return 'Pengeluaran';
+    }
 
-    props.transactions.data.forEach((tx: any) => {
-        const date = dayjs(tx.date).format('MMMM D, YYYY');
-
-        if (!groups[date]) {
-            groups[date] = [];
-        }
-
-        groups[date].push(tx);
-    });
-
-    return groups;
-});
+    return type;
+};
 </script>
 
 <template>
-    <Head title="Transactions" />
+    <Head title="Transaksi" />
 
     <div
-        class="mx-auto flex h-full w-full max-w-5xl flex-1 flex-col gap-6 overflow-x-auto p-4 md:p-6 lg:p-8"
+        class="mx-auto flex h-full w-full max-w-6xl flex-1 flex-col gap-5 p-4 md:p-6 lg:gap-6 lg:p-8"
     >
         <!-- Header -->
         <div
-            class="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center"
+            class="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center"
         >
-            <div>
-                <h1 class="text-3xl font-bold tracking-tight">Transactions</h1>
-                <p class="mt-1 text-muted-foreground">
-                    View and manage your income, expenses, and transfers.
+            <div class="min-w-0">
+                <h1 class="text-2xl font-semibold tracking-tight text-balance">
+                    Transaksi
+                </h1>
+                <p class="mt-0.5 text-sm text-pretty text-muted-foreground">
+                    Catat dan pantau pemasukan, pengeluaran, serta perpindahan
+                    saldo antar rekening.
                 </p>
             </div>
+
             <Link
                 href="/transactions/create"
-                class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none sm:w-auto"
+                class="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] sm:min-h-10 sm:w-auto"
             >
-                <PlusCircle class="h-4 w-4" />
-                Add Transaction
+                <Plus class="size-4" aria-hidden="true" />
+                Catat Transaksi
             </Link>
         </div>
 
-        <!-- AI Natural Language Transaction Input -->
+        <!-- Catat Cepat AI -->
         <AiQuickInput
             :accounts="props.accounts"
             :categories="props.categories"
         />
 
-        <!-- Filters & Search Toolbar -->
-        <div class="flex flex-col gap-3">
-            <div class="flex flex-col gap-3 sm:flex-row">
-                <div class="relative flex-1">
-                    <Search
-                        class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <input
-                        type="text"
-                        v-model="formFilters.search"
-                        @keyup.enter="applyFilters"
-                        placeholder="Search description or notes..."
-                        class="flex h-10 w-full rounded-md border border-input bg-background py-2 pr-3 pl-10 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    />
-                </div>
-                <div class="flex items-center gap-2">
-                    <button
-                        type="button"
-                        @click="showFilterDrawer = !showFilterDrawer"
-                        class="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-1 focus-visible:ring-ring"
-                        :class="
-                            hasActiveFilters
-                                ? 'border-primary text-primary'
-                                : ''
-                        "
+        <!-- Ringkasan Halaman Aktif -->
+        <section
+            v-if="transactionItems.length > 0"
+            aria-label="Ringkasan transaksi yang ditampilkan"
+            class="@container overflow-hidden rounded-xl border bg-card"
+        >
+            <div class="grid grid-cols-2 gap-px bg-border @md:grid-cols-3">
+                <div class="bg-card px-4 py-3.5 sm:px-5">
+                    <p class="text-xs font-medium text-muted-foreground">
+                        Pemasukan
+                    </p>
+                    <p
+                        class="mt-1 text-base font-semibold tracking-tight text-emerald-600 tabular-nums sm:text-lg dark:text-emerald-400"
                     >
-                        <Filter class="h-4 w-4" />
-                        <span>Filters</span>
-                        <span
-                            v-if="hasActiveFilters"
-                            class="flex h-2 w-2 rounded-full bg-primary"
-                        ></span>
-                    </button>
+                        <MoneyDisplay :amount="pageSummary.income" />
+                    </p>
+                </div>
+
+                <div class="bg-card px-4 py-3.5 sm:px-5">
+                    <p class="text-xs font-medium text-muted-foreground">
+                        Pengeluaran
+                    </p>
+                    <p
+                        class="mt-1 text-base font-semibold tracking-tight text-rose-600 tabular-nums sm:text-lg dark:text-rose-400"
+                    >
+                        <MoneyDisplay :amount="pageSummary.expense" />
+                    </p>
+                </div>
+
+                <div
+                    class="col-span-2 flex items-center justify-between gap-3 bg-card px-4 py-3.5 sm:px-5 @md:col-span-1 @md:block"
+                >
+                    <div>
+                        <p class="text-xs font-medium text-muted-foreground">
+                            Arus Kas Bersih
+                        </p>
+                        <p
+                            class="mt-0.5 text-xs text-muted-foreground tabular-nums @md:hidden"
+                        >
+                            {{ transactions.total ?? transactionItems.length }}
+                            total transaksi
+                        </p>
+                    </div>
+                    <div class="text-right @md:text-left">
+                        <p
+                            class="text-base font-semibold tracking-tight tabular-nums sm:text-lg @md:mt-1"
+                            :class="
+                                pageSummary.net > 0
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : pageSummary.net < 0
+                                      ? 'text-rose-600 dark:text-rose-400'
+                                      : 'text-foreground'
+                            "
+                        >
+                            <MoneyDisplay :amount="pageSummary.net" show-sign />
+                        </p>
+                        <p
+                            class="mt-0.5 hidden text-xs text-muted-foreground tabular-nums @md:block"
+                        >
+                            {{ transactions.total ?? transactionItems.length }}
+                            total transaksi
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Toolbar Filter & Pencarian -->
+        <section
+            aria-labelledby="riwayat-transaksi-heading"
+            class="space-y-3.5"
+        >
+            <div
+                class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+            >
+                <div class="flex items-center justify-between gap-2">
+                    <h2
+                        id="riwayat-transaksi-heading"
+                        class="text-lg font-semibold tracking-tight text-balance"
+                    >
+                        Riwayat Transaksi
+                    </h2>
+                    <span
+                        class="inline-flex items-center rounded-full border bg-card px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums lg:hidden"
+                    >
+                        {{ transactions.total ?? transactionItems.length }}
+                        entri
+                    </span>
+                </div>
+
+                <!-- Search & Type Tabs -->
+                <div
+                    role="search"
+                    aria-label="Filter dan pencarian transaksi"
+                    class="flex flex-col gap-2.5 sm:flex-row sm:items-center"
+                >
+                    <!-- Single-row Accessible Type Tablist -->
+                    <div
+                        role="tablist"
+                        aria-label="Filter jenis transaksi"
+                        class="flex w-full flex-nowrap items-center overflow-x-auto border-b border-border sm:w-auto sm:gap-1 sm:rounded-lg sm:border sm:bg-muted/40 sm:p-1"
+                    >
+                        <button
+                            v-for="(tab, index) in typeTabs"
+                            :id="`tx-tab-${tab.id || 'all'}`"
+                            :key="tab.id || 'all'"
+                            :ref="
+                                (el) => {
+                                    if (el)
+                                        tabRefs[tab.id] =
+                                            el as HTMLButtonElement;
+                                }
+                            "
+                            type="button"
+                            role="tab"
+                            :aria-selected="activeQuickTab === tab.id"
+                            aria-controls="transactions-list-panel"
+                            :tabindex="activeQuickTab === tab.id ? 0 : -1"
+                            @click="selectTypeTab(tab.id)"
+                            @keydown="handleTabKeydown($event, index)"
+                            class="relative inline-flex min-h-11 flex-1 shrink-0 items-center justify-center px-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-8 sm:flex-none sm:rounded-md sm:px-3"
+                            :class="
+                                activeQuickTab === tab.id
+                                    ? 'text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary sm:bg-background sm:shadow-xs sm:after:hidden'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
+                        >
+                            <span class="sm:hidden">{{ tab.shortLabel }}</span>
+                            <span class="hidden sm:inline">{{
+                                tab.label
+                            }}</span>
+                        </button>
+                    </div>
+
+                    <!-- Search Input + Secondary Filter Toggle -->
+                    <div class="flex items-center gap-2">
+                        <div class="relative flex-1 sm:w-56 sm:flex-none">
+                            <SearchIcon
+                                class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <input
+                                v-model="formFilters.search"
+                                type="search"
+                                aria-label="Cari keterangan atau catatan transaksi"
+                                placeholder="Cari transaksi..."
+                                autocomplete="off"
+                                enterkeyhint="search"
+                                @keyup.enter="applyFilters"
+                                class="min-h-11 w-full rounded-lg border border-input bg-card pr-9 pl-9 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-10 sm:text-sm"
+                            />
+                            <button
+                                v-if="formFilters.search"
+                                type="button"
+                                aria-label="Hapus pencarian"
+                                @click="clearSearch"
+                                class="absolute top-1/2 right-1.5 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+                            >
+                                <X class="size-4" aria-hidden="true" />
+                            </button>
+                        </div>
+
+                        <button
+                            type="button"
+                            :aria-expanded="showFilterPanel"
+                            aria-controls="transactions-advanced-filters"
+                            @click="showFilterPanel = !showFilterPanel"
+                            class="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border bg-card px-3.5 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-10"
+                            :class="
+                                secondaryFilterCount > 0 || showFilterPanel
+                                    ? 'border-primary text-primary'
+                                    : 'border-input text-foreground'
+                            "
+                        >
+                            <SlidersHorizontal
+                                class="size-4"
+                                aria-hidden="true"
+                            />
+                            <span>Filter</span>
+                            <span
+                                v-if="secondaryFilterCount > 0"
+                                class="inline-flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground tabular-nums"
+                            >
+                                {{ secondaryFilterCount }}
+                            </span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Secondary Filter Disclosure Panel -->
+            <div
+                v-if="showFilterPanel"
+                id="transactions-advanced-filters"
+                class="rounded-xl border bg-card p-4 sm:p-5"
+            >
+                <div
+                    class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
+                >
+                    <!-- Account Filter -->
+                    <div v-if="accounts && accounts.length > 0">
+                        <label
+                            for="filter-account"
+                            class="mb-1.5 block text-xs font-medium text-muted-foreground"
+                        >
+                            Rekening
+                        </label>
+                        <select
+                            id="filter-account"
+                            v-model="formFilters.account_id"
+                            @change="applyFilters"
+                            class="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-9 sm:text-sm"
+                        >
+                            <option value="">Semua Rekening</option>
+                            <option
+                                v-for="acc in accounts"
+                                :key="acc.id"
+                                :value="acc.id"
+                            >
+                                {{ acc.name }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <!-- Category Filter -->
+                    <div v-if="categories && categories.length > 0">
+                        <label
+                            for="filter-category"
+                            class="mb-1.5 block text-xs font-medium text-muted-foreground"
+                        >
+                            Kategori
+                        </label>
+                        <select
+                            id="filter-category"
+                            v-model="formFilters.category_id"
+                            @change="applyFilters"
+                            class="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-9 sm:text-sm"
+                        >
+                            <option value="">Semua Kategori</option>
+                            <option
+                                v-for="cat in categories"
+                                :key="cat.id"
+                                :value="cat.id"
+                            >
+                                {{ cat.name }} ({{
+                                    categoryTypeIndonesian(cat.type)
+                                }})
+                            </option>
+                        </select>
+                    </div>
+
+                    <!-- Start Date -->
+                    <div>
+                        <label
+                            for="filter-start-date"
+                            class="mb-1.5 block text-xs font-medium text-muted-foreground"
+                        >
+                            Dari Tanggal
+                        </label>
+                        <input
+                            id="filter-start-date"
+                            v-model="formFilters.start_date"
+                            type="date"
+                            @change="applyFilters"
+                            class="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-9 sm:text-sm"
+                        />
+                    </div>
+
+                    <!-- End Date -->
+                    <div>
+                        <label
+                            for="filter-end-date"
+                            class="mb-1.5 block text-xs font-medium text-muted-foreground"
+                        >
+                            Sampai Tanggal
+                        </label>
+                        <input
+                            id="filter-end-date"
+                            v-model="formFilters.end_date"
+                            type="date"
+                            @change="applyFilters"
+                            class="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-9 sm:text-sm"
+                        />
+                    </div>
+                </div>
+
+                <div
+                    class="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t pt-3"
+                >
+                    <div class="flex items-center gap-2 text-xs">
+                        <label
+                            for="filter-special-type"
+                            class="text-muted-foreground"
+                        >
+                            Tipe Lainnya:
+                        </label>
+                        <select
+                            id="filter-special-type"
+                            v-model="formFilters.type"
+                            @change="applyFilters"
+                            class="min-h-9 rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus:border-primary focus:outline-none"
+                        >
+                            <option value="">Semua Tipe</option>
+                            <option value="expense">Pengeluaran</option>
+                            <option value="income">Pemasukan</option>
+                            <option value="transfer">Transfer</option>
+                            <option value="asset_purchase">
+                                Pembelian Aset
+                            </option>
+                            <option value="asset_sale">Penjualan Aset</option>
+                            <option value="liability_payment">
+                                Pembayaran Utang
+                            </option>
+                            <option value="liability_increase">
+                                Penambahan Utang
+                            </option>
+                            <option value="adjustment">
+                                Penyesuaian Saldo
+                            </option>
+                        </select>
+                    </div>
+
                     <button
                         v-if="hasActiveFilters"
                         type="button"
                         @click="resetFilters"
-                        class="inline-flex h-10 items-center justify-center gap-1 rounded-md border border-transparent px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-                        title="Clear filters"
+                        class="inline-flex min-h-9 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                     >
-                        <X class="h-4 w-4" />
-                        <span class="hidden sm:inline">Reset</span>
+                        <X class="size-3.5" aria-hidden="true" />
+                        Reset Semua Filter
                     </button>
                 </div>
             </div>
 
-            <!-- Extended Filters Panel -->
+            <!-- Active Filter Chips -->
             <div
-                v-if="showFilterDrawer"
-                class="grid grid-cols-1 gap-3 rounded-xl border bg-muted/30 p-4 sm:grid-cols-2 lg:grid-cols-4"
+                v-if="activeFilterChips.length > 0"
+                class="flex flex-wrap items-center gap-2"
             >
-                <!-- Type Filter -->
-                <div>
-                    <label
-                        class="mb-1 block text-xs font-medium text-muted-foreground"
-                        >Type</label
+                <span
+                    v-for="chip in activeFilterChips"
+                    :key="chip.key"
+                    class="inline-flex items-center gap-1.5 rounded-full border bg-card py-1 pr-1.5 pl-3 text-xs font-medium text-foreground"
+                >
+                    <span>{{ chip.label }}</span>
+                    <button
+                        type="button"
+                        :aria-label="`Hapus filter ${chip.label}`"
+                        @click="chip.clear"
+                        class="inline-flex size-5 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
                     >
-                    <select
-                        v-model="formFilters.type"
-                        @change="applyFilters"
-                        class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:ring-1 focus-visible:ring-ring"
-                    >
-                        <option value="">All Types</option>
-                        <option value="expense">Expense</option>
-                        <option value="income">Income</option>
-                        <option value="transfer">Transfer</option>
-                        <option value="adjustment">Adjustment</option>
-                    </select>
-                </div>
+                        <X class="size-3" aria-hidden="true" />
+                    </button>
+                </span>
 
-                <!-- Account Filter -->
-                <div v-if="accounts && accounts.length > 0">
-                    <label
-                        class="mb-1 block text-xs font-medium text-muted-foreground"
-                        >Account</label
-                    >
-                    <select
-                        v-model="formFilters.account_id"
-                        @change="applyFilters"
-                        class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:ring-1 focus-visible:ring-ring"
-                    >
-                        <option value="">All Accounts</option>
-                        <option
-                            v-for="acc in accounts"
-                            :key="acc.id"
-                            :value="acc.id"
-                        >
-                            {{ acc.name }}
-                        </option>
-                    </select>
-                </div>
-
-                <!-- Category Filter -->
-                <div v-if="categories && categories.length > 0">
-                    <label
-                        class="mb-1 block text-xs font-medium text-muted-foreground"
-                        >Category</label
-                    >
-                    <select
-                        v-model="formFilters.category_id"
-                        @change="applyFilters"
-                        class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:ring-1 focus-visible:ring-ring"
-                    >
-                        <option value="">All Categories</option>
-                        <option
-                            v-for="cat in categories"
-                            :key="cat.id"
-                            :value="cat.id"
-                        >
-                            {{ cat.name }} ({{ cat.type }})
-                        </option>
-                    </select>
-                </div>
-
-                <!-- Start Date -->
-                <div>
-                    <label
-                        class="mb-1 block text-xs font-medium text-muted-foreground"
-                        >From Date</label
-                    >
-                    <input
-                        type="date"
-                        v-model="formFilters.start_date"
-                        @change="applyFilters"
-                        class="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:ring-1 focus-visible:ring-ring"
-                    />
-                </div>
+                <button
+                    type="button"
+                    @click="resetFilters"
+                    class="text-xs font-medium text-primary hover:underline"
+                >
+                    Reset semua
+                </button>
             </div>
-        </div>
 
-        <!-- Transactions List -->
-        <div
-            class="flex min-h-[400px] flex-col rounded-xl border bg-card text-card-foreground shadow"
-        >
-            <div v-if="transactions.data.length > 0" class="divide-y">
+            <!-- Grouped Transactions Ledger -->
+            <div
+                id="transactions-list-panel"
+                role="tabpanel"
+                :aria-labelledby="`tx-tab-${activeQuickTab || 'all'}`"
+                class="overflow-hidden rounded-xl border bg-card"
+            >
+                <div v-if="groupedTransactions.length > 0" class="divide-y">
+                    <section
+                        v-for="group in groupedTransactions"
+                        :key="group.key"
+                        class="tx-day-group"
+                        :aria-label="`Transaksi ${group.heading}`"
+                    >
+                        <div
+                            class="flex items-center justify-between gap-2 border-b bg-background/70 px-4 py-2.5 sm:px-5"
+                        >
+                            <h3
+                                class="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                            >
+                                {{ group.heading }}
+                            </h3>
+                            <span
+                                v-if="group.net !== 0"
+                                class="text-xs font-semibold tabular-nums"
+                                :class="
+                                    group.net > 0
+                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                        : 'text-rose-600 dark:text-rose-400'
+                                "
+                            >
+                                <MoneyDisplay :amount="group.net" show-sign />
+                            </span>
+                        </div>
+
+                        <div class="divide-y">
+                            <TransactionRow
+                                v-for="tx in group.items"
+                                :key="tx.id"
+                                :transaction="tx"
+                                show-account
+                                compact-date
+                                @edit="handleEdit"
+                                @delete="confirmDelete"
+                            />
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Empty State: Filtered -->
                 <div
-                    v-for="(dayTransactions, date) in groupedTransactions"
-                    :key="date"
+                    v-else-if="hasActiveFilters"
+                    class="flex flex-col items-center justify-center px-6 py-12 text-center"
+                >
+                    <SearchIcon
+                        class="mb-3 size-8 text-muted-foreground/60"
+                        aria-hidden="true"
+                    />
+                    <h3 class="text-base font-semibold text-balance">
+                        Tidak ada transaksi yang cocok
+                    </h3>
+                    <p
+                        class="mt-1 max-w-sm text-sm text-pretty text-muted-foreground"
+                    >
+                        Coba ubah kata kunci pencarian, rentang tanggal, atau
+                        pilihan filter lainnya.
+                    </p>
+                    <button
+                        type="button"
+                        @click="resetFilters"
+                        class="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg border border-input bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+                    >
+                        Tampilkan Semua Transaksi
+                    </button>
+                </div>
+
+                <!-- Empty State: Zero Transactions -->
+                <div
+                    v-else
+                    class="flex flex-col items-center justify-center px-6 py-14 text-center"
                 >
                     <div
-                        class="border-b bg-muted/30 px-6 py-2 text-sm font-medium text-muted-foreground"
+                        class="mb-4 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary"
                     >
-                        {{ date }}
+                        <ArrowRightLeft class="size-6" aria-hidden="true" />
                     </div>
-                    <TransactionRow
-                        v-for="tx in dayTransactions"
-                        :key="tx.id"
-                        :transaction="tx"
-                        @edit="handleEdit"
-                        @delete="confirmDelete"
-                    />
-                </div>
-            </div>
-
-            <!-- Empty State -->
-            <EmptyState
-                v-else
-                :icon="ArrowRightLeft"
-                title="No transactions found"
-                description="You haven't recorded any transactions matching your current filters. Start tracking your income and expenses."
-                action-text="Add Your First Transaction"
-                action-href="/transactions/create"
-            />
-
-            <!-- Pagination -->
-            <div
-                v-if="transactions.links && transactions.links.length > 3"
-                class="mt-auto flex justify-center border-t p-4"
-            >
-                <nav class="flex items-center space-x-1">
+                    <h3 class="text-base font-semibold text-balance">
+                        Belum ada transaksi tercatat
+                    </h3>
+                    <p
+                        class="mt-1.5 max-w-md text-sm text-pretty text-muted-foreground"
+                    >
+                        Mulai catat pengeluaran harian, pemasukan, atau transfer
+                        antar rekening — atau gunakan kolom Catat Cepat di atas.
+                    </p>
                     <Link
-                        v-for="(link, index) in transactions.links"
-                        :key="index"
-                        :href="link.url || '#'"
-                        :class="[
-                            'rounded-md px-3 py-1 text-sm transition-colors',
-                            link.active
-                                ? 'bg-primary text-primary-foreground'
-                                : 'text-muted-foreground hover:bg-muted',
-                            !link.url ? 'cursor-not-allowed opacity-50' : '',
-                        ]"
-                        v-html="link.label"
-                    />
-                </nav>
-            </div>
-        </div>
-
-        <!-- Confirmation Delete Modal -->
-        <div
-            v-if="deleteTarget"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
-        >
-            <div
-                class="w-full max-w-md rounded-xl border bg-card p-6 text-card-foreground shadow-lg"
-            >
-                <div class="flex items-center gap-3">
-                    <div
-                        class="flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10 text-destructive"
+                        href="/transactions/create"
+                        class="mt-5 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:min-h-10"
                     >
-                        <AlertCircle class="h-5 w-5" />
-                    </div>
-                    <h3 class="text-lg font-semibold">Delete Transaction</h3>
+                        <Plus class="size-4" aria-hidden="true" />
+                        Catat Transaksi Pertama
+                    </Link>
                 </div>
-                <p class="mt-3 text-sm text-muted-foreground">
-                    Are you sure you want to delete
-                    <span class="font-bold text-foreground"
-                        >"{{
-                            deleteTarget.description || 'this transaction'
-                        }}"</span
-                    >? This action will automatically reverse all balance
-                    entries across affected accounts.
-                </p>
-                <div class="mt-6 flex justify-end gap-3">
+
+                <!-- Pagination -->
+                <div
+                    v-if="transactions.links && transactions.links.length > 3"
+                    class="flex flex-col items-center justify-between gap-3 border-t px-4 py-3.5 sm:flex-row sm:px-5"
+                >
+                    <p
+                        v-if="transactions.from && transactions.to"
+                        class="text-xs text-muted-foreground tabular-nums"
+                    >
+                        Menampilkan {{ transactions.from }}–{{
+                            transactions.to
+                        }}
+                        dari {{ transactions.total }} transaksi
+                    </p>
+
+                    <nav
+                        aria-label="Navigasi halaman transaksi"
+                        class="flex flex-wrap items-center justify-center gap-1"
+                    >
+                        <template
+                            v-for="(link, index) in transactions.links"
+                            :key="index"
+                        >
+                            <Link
+                                v-if="link.url"
+                                :href="link.url"
+                                :aria-current="link.active ? 'page' : undefined"
+                                preserve-scroll
+                                class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-9 sm:min-w-9"
+                                :class="
+                                    link.active
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                                "
+                            >
+                                {{ translatePaginationLabel(link.label) }}
+                            </Link>
+                            <span
+                                v-else
+                                aria-disabled="true"
+                                class="inline-flex min-h-10 min-w-10 cursor-not-allowed items-center justify-center rounded-lg px-3 text-sm text-muted-foreground/45 sm:min-h-9 sm:min-w-9"
+                            >
+                                {{ translatePaginationLabel(link.label) }}
+                            </span>
+                        </template>
+                    </nav>
+                </div>
+            </div>
+        </section>
+
+        <!-- Delete Confirmation Dialog -->
+        <Dialog v-model:open="isDeleteDialogOpen">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Hapus Transaksi?</DialogTitle>
+                    <DialogDescription>
+                        Yakin ingin menghapus
+                        <strong>
+                            "{{ deleteTarget?.description || 'transaksi ini' }}"
+                        </strong>
+                        ? Saldo pada seluruh rekening yang terkait akan otomatis
+                        dihitung ulang.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <DialogFooter>
                     <button
                         type="button"
                         @click="deleteTarget = null"
-                        class="rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted"
+                        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-input bg-background px-4 text-sm font-medium text-foreground hover:bg-accent sm:min-h-9"
                     >
-                        Cancel
+                        Batal
                     </button>
                     <button
                         type="button"
+                        :disabled="isDeleting"
                         @click="executeDelete"
-                        class="rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground hover:bg-destructive/90"
+                        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-destructive px-4 text-sm font-medium text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50 sm:min-h-9"
                     >
-                        Delete & Recalculate
+                        <Loader2
+                            v-if="isDeleting"
+                            class="size-4 animate-spin"
+                            aria-hidden="true"
+                        />
+                        {{ isDeleting ? 'Menghapus...' : 'Ya, Hapus' }}
                     </button>
-                </div>
-            </div>
-        </div>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>
