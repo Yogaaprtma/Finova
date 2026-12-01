@@ -1,45 +1,60 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import {
-    ArrowLeft,
-    Save,
-    Loader2,
-    ArrowUpRight,
     ArrowDownRight,
+    ArrowLeft,
+    ArrowLeftRight,
     ArrowRightLeft,
+    ArrowUpRight,
+    Eye,
+    Loader2,
+    Save,
 } from '@lucide/vue';
-import dayjs from 'dayjs';
+import { computed } from 'vue';
 import CategoryPicker from '@/components/CategoryPicker.vue';
 import MoneyInput from '@/components/MoneyInput.vue';
-import { dashboard } from '@/routes';
+import {
+    formatAccountOptionLabel,
+    getTransactionTypeMeta,
+} from '@/lib/transactions';
 
 defineOptions({
     layout: {
         breadcrumbs: [
-            {
-                title: 'Transactions',
-                href: '/transactions',
-            },
-            {
-                title: 'Edit Transaction',
-                href: '#',
-            },
+            { title: 'Transaksi', href: '/transactions' },
+            { title: 'Edit Transaksi', href: '#' },
         ],
     },
 });
 
 const props = defineProps<{
-    transaction: any;
-    accounts: any[];
+    transaction: {
+        id: string;
+        type: string;
+        amount: number;
+        date: string;
+        description: string;
+        category_id?: string | null;
+        account_id?: string | null;
+        source_account_id?: string | null;
+        destination_account_id?: string | null;
+        notes?: string | null;
+    };
+    accounts: Array<{
+        id: string;
+        name: string;
+        currency?: string;
+        current_balance?: number;
+    }>;
     categories: any[];
-    transactionTypes: string[];
+    transactionTypes?: string[];
 }>();
 
 const form = useForm({
     type: props.transaction.type,
-    amount: props.transaction.amount,
+    amount: props.transaction.amount as number | null,
     date: props.transaction.date,
-    description: props.transaction.description,
+    description: props.transaction.description || '',
     category_id: props.transaction.category_id || '',
     account_id: props.transaction.account_id || '',
     source_account_id: props.transaction.source_account_id || '',
@@ -47,56 +62,123 @@ const form = useForm({
     notes: props.transaction.notes || '',
 });
 
-const submit = () => {
-    if (form.type === 'transfer') {
-        form.account_id = '';
-    } else {
-        form.source_account_id = '';
-        form.destination_account_id = '';
-    }
+const typeOptions = [
+    {
+        value: 'expense',
+        label: 'Pengeluaran',
+        icon: ArrowDownRight,
+        iconClass: 'text-rose-600 dark:text-rose-400',
+        activeRing:
+            'has-[:checked]:border-rose-500/60 has-[:checked]:bg-rose-500/[0.05] has-[:checked]:ring-1 has-[:checked]:ring-rose-500/50',
+    },
+    {
+        value: 'income',
+        label: 'Pemasukan',
+        icon: ArrowUpRight,
+        iconClass: 'text-emerald-600 dark:text-emerald-400',
+        activeRing:
+            'has-[:checked]:border-emerald-500/60 has-[:checked]:bg-emerald-500/[0.05] has-[:checked]:ring-1 has-[:checked]:ring-emerald-500/50',
+    },
+    {
+        value: 'transfer',
+        label: 'Transfer',
+        icon: ArrowRightLeft,
+        iconClass: 'text-sky-600 dark:text-sky-400',
+        activeRing:
+            'has-[:checked]:border-sky-500/60 has-[:checked]:bg-sky-500/[0.05] has-[:checked]:ring-1 has-[:checked]:ring-sky-500/50',
+    },
+] as const;
 
-    form.put(`/transactions/${props.transaction.id}`);
-};
+const isStandardType = computed(() =>
+    ['expense', 'income', 'transfer'].includes(props.transaction.type),
+);
 
-const setType = (newType: string) => {
+const isTransfer = computed(() => form.type === 'transfer');
+
+const currentTypeMeta = computed(() => getTransactionTypeMeta(form.type));
+
+const activeCurrency = computed(() => {
+    const targetId = isTransfer.value
+        ? form.source_account_id
+        : form.account_id;
+
+    return props.accounts.find((a) => a.id === targetId)?.currency || 'IDR';
+});
+
+const onTypeChange = (newType: string) => {
     if (form.type !== newType) {
         form.type = newType;
         form.category_id = '';
     }
 };
+
+const swapTransferAccounts = () => {
+    const prevSource = form.source_account_id;
+    form.source_account_id = form.destination_account_id;
+    form.destination_account_id = prevSource;
+};
+
+const submit = () => {
+    form.transform((data) => ({
+        ...data,
+        account_id: isTransfer.value ? '' : data.account_id,
+        category_id: isTransfer.value ? '' : data.category_id,
+        source_account_id: isTransfer.value ? data.source_account_id : '',
+        destination_account_id: isTransfer.value
+            ? data.destination_account_id
+            : '',
+    })).put(`/transactions/${props.transaction.id}`);
+};
 </script>
 
 <template>
-    <Head title="Edit Transaction" />
+    <Head :title="`Edit ${transaction.description || 'Transaksi'}`" />
 
     <div
-        class="mx-auto flex h-full w-full max-w-3xl flex-1 flex-col gap-6 overflow-x-auto p-4 md:p-6 lg:p-8"
+        class="mx-auto flex h-full w-full max-w-3xl flex-1 flex-col gap-4 p-4 md:p-6 lg:gap-5 lg:p-8"
     >
         <!-- Header -->
-        <div class="mb-2 flex items-center gap-4">
-            <Link
-                href="/transactions"
-                class="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-                <ArrowLeft class="h-5 w-5" />
-            </Link>
-            <div>
-                <h1 class="text-3xl font-bold tracking-tight">
-                    Edit Transaction
-                </h1>
-                <p class="mt-1 text-muted-foreground">
-                    Update the details of this transaction.
-                </p>
+        <div
+            class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+            <div class="flex min-w-0 items-start gap-3">
+                <Link
+                    :href="`/transactions/${transaction.id}`"
+                    aria-label="Kembali ke detail transaksi"
+                    class="mt-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-lg border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:size-9"
+                >
+                    <ArrowLeft class="size-4" aria-hidden="true" />
+                </Link>
+                <div class="min-w-0">
+                    <h1
+                        class="text-2xl font-semibold tracking-tight text-balance"
+                    >
+                        Edit Transaksi
+                    </h1>
+                    <p class="mt-0.5 text-sm text-pretty text-muted-foreground">
+                        Perbarui nominal, rekening, kategori, atau catatan.
+                        Saldo rekening akan disesuaikan otomatis.
+                    </p>
+                </div>
             </div>
+
+            <Link
+                :href="`/transactions/${transaction.id}`"
+                class="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-9"
+            >
+                <Eye class="size-4" aria-hidden="true" />
+                Lihat Detail
+            </Link>
         </div>
 
-        <!-- General Error Summary Banner -->
+        <!-- Error Summary -->
         <div
             v-if="form.hasErrors"
-            class="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive"
+            role="alert"
+            class="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
         >
             <p class="font-semibold">Mohon periksa kesalahan berikut:</p>
-            <ul class="mt-1 list-disc space-y-0.5 pl-5">
+            <ul class="mt-1 list-disc space-y-0.5 pl-5 text-xs">
                 <li
                     v-for="(errorMsg, fieldName) in form.errors"
                     :key="fieldName"
@@ -107,233 +189,242 @@ const setType = (newType: string) => {
         </div>
 
         <!-- Form Card -->
-        <div
-            class="overflow-hidden rounded-xl border bg-card text-card-foreground shadow"
+        <form
+            @submit.prevent="submit"
+            class="divide-y rounded-xl border bg-card"
         >
-            <!-- Type Selector Tabs -->
-            <div class="flex gap-2 border-b bg-muted/50 p-2">
-                <button
-                    type="button"
-                    @click="setType('expense')"
-                    :class="[
-                        'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all',
-                        form.type === 'expense'
-                            ? 'bg-background text-foreground shadow-sm'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                    ]"
-                >
-                    <ArrowDownRight class="h-4 w-4 text-red-500" />
-                    Expense
-                </button>
-                <button
-                    type="button"
-                    @click="setType('income')"
-                    :class="[
-                        'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all',
-                        form.type === 'income'
-                            ? 'bg-background text-foreground shadow-sm'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                    ]"
-                >
-                    <ArrowUpRight class="h-4 w-4 text-emerald-500" />
-                    Income
-                </button>
-                <button
-                    type="button"
-                    @click="setType('transfer')"
-                    :class="[
-                        'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-all',
-                        form.type === 'transfer'
-                            ? 'bg-background text-foreground shadow-sm'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                    ]"
-                >
-                    <ArrowRightLeft class="h-4 w-4 text-blue-500" />
-                    Transfer
-                </button>
-            </div>
+            <!-- Section 1: Jenis & Nominal -->
+            <div class="space-y-5 p-5 sm:p-6">
+                <fieldset v-if="isStandardType">
+                    <legend class="mb-2 text-sm font-medium text-foreground">
+                        Jenis Transaksi
+                    </legend>
+                    <div class="grid grid-cols-3 gap-2">
+                        <label
+                            v-for="opt in typeOptions"
+                            :key="opt.value"
+                            class="flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-border bg-background px-2 py-2.5 text-center transition-colors hover:bg-accent/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40 sm:min-h-11 sm:flex-row sm:gap-2"
+                            :class="opt.activeRing"
+                        >
+                            <input
+                                type="radio"
+                                name="edit_transaction_type"
+                                :value="opt.value"
+                                :checked="form.type === opt.value"
+                                class="sr-only"
+                                @change="onTypeChange(opt.value)"
+                            />
+                            <component
+                                :is="opt.icon"
+                                class="size-4 shrink-0"
+                                :class="opt.iconClass"
+                                aria-hidden="true"
+                            />
+                            <span
+                                class="text-xs font-semibold text-foreground sm:text-sm"
+                            >
+                                {{ opt.label }}
+                            </span>
+                        </label>
+                    </div>
+                </fieldset>
 
-            <form @submit.prevent="submit" class="space-y-8 p-6 md:p-8">
-                <!-- Amount -->
-                <div class="space-y-2">
-                    <label
-                        for="amount"
-                        class="mb-4 block text-center text-sm leading-none font-medium text-muted-foreground"
-                        >Amount</label
+                <!-- Non-standard type badge -->
+                <div
+                    v-else
+                    class="flex items-center gap-3 rounded-xl border bg-background p-3.5"
+                >
+                    <div
+                        class="flex size-10 shrink-0 items-center justify-center rounded-xl"
+                        :class="currentTypeMeta.badgeClass"
                     >
+                        <component
+                            :is="currentTypeMeta.icon"
+                            class="size-5"
+                            aria-hidden="true"
+                        />
+                    </div>
+                    <div>
+                        <p class="text-sm font-semibold text-foreground">
+                            {{ currentTypeMeta.label }}
+                        </p>
+                        <p class="text-xs text-muted-foreground">
+                            Tipe transaksi khusus tidak dapat diubah.
+                        </p>
+                    </div>
+                </div>
+
+                <div>
+                    <label
+                        for="edit-tx-amount"
+                        class="mb-2 block text-center text-xs font-medium tracking-wider text-muted-foreground uppercase"
+                    >
+                        Nominal Transaksi
+                    </label>
                     <MoneyInput
-                        id="amount"
+                        id="edit-tx-amount"
                         v-model="form.amount"
+                        :currency="activeCurrency"
                         size="lg"
                         required
                     />
                     <p
                         v-if="form.errors.amount"
-                        class="text-center text-sm text-destructive"
+                        class="mt-1.5 text-center text-xs text-destructive"
                     >
                         {{ form.errors.amount }}
                     </p>
                 </div>
+            </div>
 
-                <!-- Basic Details -->
-                <div class="grid gap-4 pt-4 md:grid-cols-2">
-                    <div class="space-y-2 md:col-span-2">
+            <!-- Section 2: Rincian & Rekening -->
+            <div class="space-y-5 p-5 sm:p-6">
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div class="sm:col-span-2">
                         <label
-                            for="description"
-                            class="text-sm leading-none font-medium"
-                            >Description</label
+                            for="edit-tx-description"
+                            class="mb-1.5 block text-sm font-medium text-foreground"
                         >
+                            Keterangan
+                            <span class="text-destructive">*</span>
+                        </label>
                         <input
-                            id="description"
+                            id="edit-tx-description"
                             v-model="form.description"
                             type="text"
-                            class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-                            placeholder="What was this for?"
                             required
+                            maxlength="255"
+                            :aria-invalid="Boolean(form.errors.description)"
+                            class="min-h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-10 sm:text-sm"
                         />
                         <p
                             v-if="form.errors.description"
-                            class="text-sm text-destructive"
+                            class="mt-1.5 text-xs text-destructive"
                         >
                             {{ form.errors.description }}
                         </p>
                     </div>
 
-                    <div class="space-y-2">
+                    <div>
                         <label
-                            for="date"
-                            class="text-sm leading-none font-medium"
-                            >Date</label
+                            for="edit-tx-date"
+                            class="mb-1.5 block text-sm font-medium text-foreground"
                         >
+                            Tanggal
+                            <span class="text-destructive">*</span>
+                        </label>
                         <input
-                            id="date"
+                            id="edit-tx-date"
                             v-model="form.date"
                             type="date"
-                            class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                             required
+                            class="min-h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-10 sm:text-sm"
                         />
                         <p
                             v-if="form.errors.date"
-                            class="text-sm text-destructive"
+                            class="mt-1.5 text-xs text-destructive"
                         >
                             {{ form.errors.date }}
                         </p>
                     </div>
-
-                    <div
-                        v-if="form.type !== 'transfer'"
-                        class="space-y-3 border-t pt-4 md:col-span-2"
-                    >
-                        <label
-                            class="text-sm font-medium tracking-wider text-muted-foreground uppercase"
-                        >
-                            Category
-                        </label>
-                        <CategoryPicker
-                            v-model="form.category_id"
-                            :categories="categories"
-                            :type="form.type"
-                        />
-                        <p
-                            v-if="form.errors.category_id"
-                            class="text-sm text-destructive"
-                        >
-                            {{ form.errors.category_id }}
-                        </p>
-                    </div>
                 </div>
 
-                <!-- Account Selection -->
-                <div class="space-y-4 border-t pt-4">
-                    <h3
-                        class="text-sm font-medium tracking-wider text-muted-foreground uppercase"
+                <!-- Single Account -->
+                <div v-if="!isTransfer">
+                    <label
+                        for="edit-tx-account"
+                        class="mb-1.5 block text-sm font-medium text-foreground"
                     >
-                        Account Details
-                    </h3>
+                        Rekening
+                        <span class="text-destructive">*</span>
+                    </label>
+                    <select
+                        id="edit-tx-account"
+                        v-model="form.account_id"
+                        required
+                        class="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-10 sm:text-sm"
+                    >
+                        <option value="" disabled>Pilih rekening</option>
+                        <option
+                            v-for="acc in accounts"
+                            :key="acc.id"
+                            :value="acc.id"
+                        >
+                            {{ formatAccountOptionLabel(acc) }}
+                        </option>
+                    </select>
+                    <p
+                        v-if="form.errors.account_id"
+                        class="mt-1.5 text-xs text-destructive"
+                    >
+                        {{ form.errors.account_id }}
+                    </p>
+                </div>
 
-                    <!-- Single Account (Income/Expense) -->
-                    <div v-if="form.type !== 'transfer'" class="space-y-2">
-                        <label
-                            for="account_id"
-                            class="text-sm leading-none font-medium"
-                            >Account</label
-                        >
-                        <select
-                            id="account_id"
-                            v-model="form.account_id"
-                            class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-                            required
-                        >
-                            <option value="" disabled>Select an account</option>
-                            <option
-                                v-for="acc in accounts"
-                                :key="acc.id"
-                                :value="acc.id"
-                            >
-                                {{ acc.name }} ({{ acc.currency }})
-                            </option>
-                        </select>
-                        <p
-                            v-if="form.errors.account_id"
-                            class="text-sm text-destructive"
-                        >
-                            {{ form.errors.account_id }}
-                        </p>
-                    </div>
-
-                    <!-- Transfer Accounts -->
+                <!-- Transfer Accounts -->
+                <div v-else class="space-y-3">
                     <div
-                        v-if="form.type === 'transfer'"
-                        class="grid gap-4 md:grid-cols-2"
+                        class="grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_auto_1fr]"
                     >
-                        <div class="relative space-y-2">
+                        <div>
                             <label
-                                for="source_account_id"
-                                class="text-sm leading-none font-medium text-red-500"
-                                >From Account (Source)</label
+                                for="edit-tx-source"
+                                class="mb-1.5 block text-sm font-medium text-foreground"
                             >
+                                Dari Rekening (Sumber)
+                                <span class="text-destructive">*</span>
+                            </label>
                             <select
-                                id="source_account_id"
+                                id="edit-tx-source"
                                 v-model="form.source_account_id"
-                                class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                                 required
+                                class="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-10 sm:text-sm"
                             >
-                                <option value="" disabled>Select source</option>
+                                <option value="" disabled>
+                                    Pilih rekening asal
+                                </option>
                                 <option
                                     v-for="acc in accounts"
                                     :key="acc.id"
                                     :value="acc.id"
                                 >
-                                    {{ acc.name }}
+                                    {{ formatAccountOptionLabel(acc) }}
                                 </option>
                             </select>
                             <p
                                 v-if="form.errors.source_account_id"
-                                class="text-sm text-destructive"
+                                class="mt-1.5 text-xs text-destructive"
                             >
                                 {{ form.errors.source_account_id }}
                             </p>
                         </div>
 
-                        <div class="relative space-y-2">
-                            <div
-                                class="absolute top-1/2 -left-4 z-10 mt-3 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border bg-muted text-muted-foreground md:flex"
-                            >
-                                <ArrowRightLeft class="h-4 w-4" />
-                            </div>
+                        <button
+                            type="button"
+                            aria-label="Tukar rekening asal dan tujuan"
+                            @click="swapTransferAccounts"
+                            class="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:size-10 sm:w-10 sm:px-0"
+                        >
+                            <ArrowLeftRight class="size-4" aria-hidden="true" />
+                            <span class="sm:hidden">Tukar Rekening</span>
+                        </button>
+
+                        <div>
                             <label
-                                for="destination_account_id"
-                                class="text-sm leading-none font-medium text-emerald-500"
-                                >To Account (Destination)</label
+                                for="edit-tx-dest"
+                                class="mb-1.5 block text-sm font-medium text-foreground"
                             >
+                                Ke Rekening (Tujuan)
+                                <span class="text-destructive">*</span>
+                            </label>
                             <select
-                                id="destination_account_id"
+                                id="edit-tx-dest"
                                 v-model="form.destination_account_id"
-                                class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                                 required
+                                class="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-10 sm:text-sm"
                             >
                                 <option value="" disabled>
-                                    Select destination
+                                    Pilih rekening tujuan
                                 </option>
                                 <option
                                     v-for="acc in accounts"
@@ -343,12 +434,12 @@ const setType = (newType: string) => {
                                         acc.id === form.source_account_id
                                     "
                                 >
-                                    {{ acc.name }}
+                                    {{ formatAccountOptionLabel(acc) }}
                                 </option>
                             </select>
                             <p
                                 v-if="form.errors.destination_account_id"
-                                class="text-sm text-destructive"
+                                class="mt-1.5 text-xs text-destructive"
                             >
                                 {{ form.errors.destination_account_id }}
                             </p>
@@ -356,44 +447,90 @@ const setType = (newType: string) => {
                     </div>
                 </div>
 
-                <!-- Notes -->
-                <div class="space-y-2 border-t pt-4">
-                    <label
-                        for="notes"
-                        class="text-sm leading-none font-medium text-muted-foreground"
-                        >Additional Notes</label
+                <!-- Category Picker -->
+                <div v-if="!isTransfer && isStandardType" class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-sm font-medium text-foreground">
+                            Kategori
+                            <span
+                                class="ml-1 text-xs font-normal text-muted-foreground"
+                            >
+                                (Opsional)
+                            </span>
+                        </span>
+                        <Link
+                            href="/categories"
+                            class="text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
+                        >
+                            Kelola kategori
+                        </Link>
+                    </div>
+                    <CategoryPicker
+                        v-model="form.category_id"
+                        :categories="categories"
+                        :type="form.type"
+                    />
+                    <p
+                        v-if="form.errors.category_id"
+                        class="text-xs text-destructive"
                     >
-                    <textarea
-                        id="notes"
-                        v-model="form.notes"
-                        rows="2"
-                        class="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-                        placeholder="Optional details..."
-                    ></textarea>
+                        {{ form.errors.category_id }}
+                    </p>
                 </div>
+            </div>
 
-                <!-- Actions -->
-                <div class="flex justify-end gap-4 border-t pt-6">
-                    <Link
-                        href="/transactions"
-                        class="inline-flex h-10 items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+            <!-- Section 3: Catatan -->
+            <div class="space-y-4 p-5 sm:p-6">
+                <div>
+                    <label
+                        for="edit-tx-notes"
+                        class="mb-1.5 flex items-center justify-between text-sm font-medium text-foreground"
                     >
-                        Cancel
-                    </Link>
-                    <button
-                        type="submit"
-                        :disabled="form.processing"
-                        class="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-6 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+                        <span>Catatan Tambahan</span>
+                        <span class="text-xs font-normal text-muted-foreground">
+                            Opsional
+                        </span>
+                    </label>
+                    <textarea
+                        id="edit-tx-notes"
+                        v-model="form.notes"
+                        rows="3"
+                        placeholder="Tambahkan keterangan atau catatan tambahan..."
+                        class="w-full rounded-lg border border-input bg-background px-3.5 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:text-sm"
+                    ></textarea>
+                    <p
+                        v-if="form.errors.notes"
+                        class="mt-1.5 text-xs text-destructive"
                     >
-                        <Loader2
-                            v-if="form.processing"
-                            class="h-4 w-4 animate-spin"
-                        />
-                        <Save v-else class="h-4 w-4" />
-                        {{ form.processing ? 'Saving...' : 'Save Transaction' }}
-                    </button>
+                        {{ form.errors.notes }}
+                    </p>
                 </div>
-            </form>
-        </div>
+            </div>
+
+            <!-- Footer Actions -->
+            <div
+                class="flex flex-col-reverse gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-6"
+            >
+                <Link
+                    :href="`/transactions/${transaction.id}`"
+                    class="inline-flex min-h-11 items-center justify-center rounded-lg border border-input bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-10"
+                >
+                    Batal
+                </Link>
+                <button
+                    type="submit"
+                    :disabled="form.processing"
+                    class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 sm:min-h-10"
+                >
+                    <Loader2
+                        v-if="form.processing"
+                        class="size-4 animate-spin"
+                        aria-hidden="true"
+                    />
+                    <Save v-else class="size-4" aria-hidden="true" />
+                    {{ form.processing ? 'Menyimpan...' : 'Simpan Perubahan' }}
+                </button>
+            </div>
+        </form>
     </div>
 </template>
