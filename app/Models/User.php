@@ -89,4 +89,14 @@ class User extends Authenticatable implements PasskeyUser
     {
         return $this->hasMany(SocialAccount::class);
     }
+
+    public function recurringTransactions(): HasMany
+    {
+        return $this->hasMany(RecurringTransaction::class);
+    }
+
+    public function budgets(): HasMany
+    {
+        return $this->hasMany(Budget::class);
+    }
 }
