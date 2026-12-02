@@ -8,9 +8,9 @@ use Illuminate\Support\Facades\DB;
 class AccountService
 {
     /**
-     * Recalculate and update the current balance of an account from its transaction entries.
+     * Calculate current balance of an account from its transaction entries.
      */
-    public function recalculateBalance(Account $account): void
+    public function calculateCurrentBalance(Account $account): int
     {
         $balance = DB::table('transaction_entries as te')
             ->join('transactions as t', 'te.transaction_id', '=', 't.id')
@@ -23,8 +23,18 @@ class AccountService
             ')
             ->value('calculated_balance');
 
+        return (int) $balance;
+    }
+
+    /**
+     * Recalculate and update the current balance of an account from its transaction entries.
+     */
+    public function recalculateBalance(Account $account): void
+    {
+        $balance = $this->calculateCurrentBalance($account);
+
         $account->update([
-            'current_balance' => (int) $balance,
+            'current_balance' => $balance,
         ]);
     }
 
