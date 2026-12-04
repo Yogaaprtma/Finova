@@ -12,7 +12,9 @@ use Illuminate\Support\Facades\Log;
 class GeminiAdapter implements AiProviderInterface
 {
     protected ?string $apiKey;
+
     protected string $model;
+
     protected int $timeout;
 
     public function __construct(?string $apiKey = null, ?string $model = null, int $timeout = 5)
@@ -29,16 +31,17 @@ class GeminiAdapter implements AiProviderInterface
 
     public function isAvailable(): bool
     {
-        return !empty($this->apiKey);
+        return ! empty($this->apiKey);
     }
 
     public function parseTransaction(string $message, array $context = []): AiParseResult
     {
         $startTime = microtime(true);
 
-        if (!$this->isAvailable()) {
+        if (! $this->isAvailable()) {
             // If not available, fallback to local rule engine
-            $fallback = new LocalRegexFallbackAdapter();
+            $fallback = new LocalRegexFallbackAdapter;
+
             return $fallback->parseTransaction($message, $context);
         }
 
@@ -70,13 +73,14 @@ class GeminiAdapter implements AiProviderInterface
 
             $responseTimeMs = (int) round((microtime(true) - $startTime) * 1000);
 
-            if (!$response->successful()) {
+            if (! $response->successful()) {
                 Log::warning('Gemini API returned non-200', [
                     'status' => $response->status(),
                     'body' => $response->body(),
                 ]);
                 // Fallback to local regex
-                $fallback = new LocalRegexFallbackAdapter();
+                $fallback = new LocalRegexFallbackAdapter;
+
                 return $fallback->parseTransaction($message, $context);
             }
 
@@ -84,21 +88,23 @@ class GeminiAdapter implements AiProviderInterface
             $rawText = $jsonResponse['candidates'][0]['content']['parts'][0]['text'] ?? '{}';
             $parsed = json_decode($rawText, true);
 
-            if (!is_array($parsed)) {
-                $fallback = new LocalRegexFallbackAdapter();
+            if (! is_array($parsed)) {
+                $fallback = new LocalRegexFallbackAdapter;
+
                 return $fallback->parseTransaction($message, $context);
             }
 
             return $this->formatResult($message, $parsed, $responseTimeMs);
         } catch (\Throwable $e) {
-            Log::warning('Gemini API call failed with exception: ' . $e->getMessage());
-            $fallback = new LocalRegexFallbackAdapter();
+            Log::warning('Gemini API call failed with exception: '.$e->getMessage());
+            $fallback = new LocalRegexFallbackAdapter;
+
             return $fallback->parseTransaction($message, $context);
         }
     }
 
     /**
-     * @param array<string, mixed> $context
+     * @param  array<string, mixed>  $context
      */
     protected function buildSystemPrompt(array $context): string
     {
@@ -148,7 +154,7 @@ PROMPT;
     }
 
     /**
-     * @param array<string, mixed> $parsed
+     * @param  array<string, mixed>  $parsed
      */
     protected function formatResult(string $message, array $parsed, int $responseTimeMs): AiParseResult
     {
@@ -157,7 +163,7 @@ PROMPT;
             ? (int) $parsed['amount']
             : AmountNormalizer::extract($message);
 
-        $date = !empty($parsed['date'])
+        $date = ! empty($parsed['date'])
             ? (string) $parsed['date']
             : DateNormalizer::extract($message);
 
@@ -194,4 +200,3 @@ PROMPT;
         );
     }
 }
-
