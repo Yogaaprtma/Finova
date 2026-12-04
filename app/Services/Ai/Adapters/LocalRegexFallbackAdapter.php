@@ -67,7 +67,7 @@ class LocalRegexFallbackAdapter implements AiProviderInterface
 
         foreach ($categoryMap as $slug => $keywords) {
             foreach ($keywords as $kw) {
-                if (preg_match('/\b' . preg_quote($kw, '/') . '\b/i', $lower)) {
+                if (preg_match('/\b'.preg_quote($kw, '/').'\b/i', $lower)) {
                     $categorySlug = $slug;
                     break 2;
                 }
@@ -75,12 +75,12 @@ class LocalRegexFallbackAdapter implements AiProviderInterface
         }
 
         // Match against user's actual categories if available
-        if (!empty($categories) && is_array($categories)) {
+        if (! empty($categories) && is_array($categories)) {
             $matchedUserCategory = null;
             foreach ($categories as $cat) {
                 $cName = mb_strtolower($cat['name'] ?? '');
                 $cSlug = $cat['slug'] ?? '';
-                if (!empty($cName) && preg_match('/\b' . preg_quote($cName, '/') . '\b/i', $lower)) {
+                if (! empty($cName) && preg_match('/\b'.preg_quote($cName, '/').'\b/i', $lower)) {
                     $matchedUserCategory = $cSlug;
                     break;
                 }
@@ -114,7 +114,7 @@ class LocalRegexFallbackAdapter implements AiProviderInterface
         // If message is e.g. "beli nasi goreng 15rb", extract "nasi goreng" or clean verb
         if ($type === 'expense' && preg_match('/(?:beli|bayar|makan)\s+(.*?)(?:\s+(?:pake|pakai|via|di|sebesar|\d|rp))/i', $trimmed, $dM)) {
             $candidateDesc = trim($dM[1]);
-            if (!empty($candidateDesc)) {
+            if (! empty($candidateDesc)) {
                 $description = ucfirst($candidateDesc);
             }
         }
@@ -168,4 +168,3 @@ class LocalRegexFallbackAdapter implements AiProviderInterface
         );
     }
 }
-
