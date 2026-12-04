@@ -12,7 +12,9 @@ use Illuminate\Support\Facades\Log;
 class OpenAiAdapter implements AiProviderInterface
 {
     protected ?string $apiKey;
+
     protected string $model;
+
     protected int $timeout;
 
     public function __construct(?string $apiKey = null, ?string $model = null, int $timeout = 5)
@@ -29,15 +31,16 @@ class OpenAiAdapter implements AiProviderInterface
 
     public function isAvailable(): bool
     {
-        return !empty($this->apiKey);
+        return ! empty($this->apiKey);
     }
 
     public function parseTransaction(string $message, array $context = []): AiParseResult
     {
         $startTime = microtime(true);
 
-        if (!$this->isAvailable()) {
-            $fallback = new LocalRegexFallbackAdapter();
+        if (! $this->isAvailable()) {
+            $fallback = new LocalRegexFallbackAdapter;
+
             return $fallback->parseTransaction($message, $context);
         }
 
@@ -58,12 +61,13 @@ class OpenAiAdapter implements AiProviderInterface
 
             $responseTimeMs = (int) round((microtime(true) - $startTime) * 1000);
 
-            if (!$response->successful()) {
+            if (! $response->successful()) {
                 Log::warning('OpenAI API returned non-200', [
                     'status' => $response->status(),
                     'body' => $response->body(),
                 ]);
-                $fallback = new LocalRegexFallbackAdapter();
+                $fallback = new LocalRegexFallbackAdapter;
+
                 return $fallback->parseTransaction($message, $context);
             }
 
@@ -71,21 +75,23 @@ class OpenAiAdapter implements AiProviderInterface
             $rawContent = $jsonResponse['choices'][0]['message']['content'] ?? '{}';
             $parsed = json_decode($rawContent, true);
 
-            if (!is_array($parsed)) {
-                $fallback = new LocalRegexFallbackAdapter();
+            if (! is_array($parsed)) {
+                $fallback = new LocalRegexFallbackAdapter;
+
                 return $fallback->parseTransaction($message, $context);
             }
 
             return $this->formatResult($message, $parsed, $responseTimeMs);
         } catch (\Throwable $e) {
-            Log::warning('OpenAI API call failed with exception: ' . $e->getMessage());
-            $fallback = new LocalRegexFallbackAdapter();
+            Log::warning('OpenAI API call failed with exception: '.$e->getMessage());
+            $fallback = new LocalRegexFallbackAdapter;
+
             return $fallback->parseTransaction($message, $context);
         }
     }
 
     /**
-     * @param array<string, mixed> $context
+     * @param  array<string, mixed>  $context
      */
     protected function buildSystemPrompt(array $context): string
     {
@@ -132,7 +138,7 @@ PROMPT;
     }
 
     /**
-     * @param array<string, mixed> $parsed
+     * @param  array<string, mixed>  $parsed
      */
     protected function formatResult(string $message, array $parsed, int $responseTimeMs): AiParseResult
     {
@@ -140,7 +146,7 @@ PROMPT;
             ? (int) $parsed['amount']
             : AmountNormalizer::extract($message);
 
-        $date = !empty($parsed['date'])
+        $date = ! empty($parsed['date'])
             ? (string) $parsed['date']
             : DateNormalizer::extract($message);
 
@@ -176,4 +182,3 @@ PROMPT;
         );
     }
 }
-
