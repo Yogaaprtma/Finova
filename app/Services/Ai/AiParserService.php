@@ -19,6 +19,7 @@ use InvalidArgumentException;
 class AiParserService
 {
     protected AiProviderInterface $provider;
+
     protected TransactionService $transactionService;
 
     public function __construct(
@@ -37,19 +38,19 @@ class AiParserService
         $default = config('finance.ai.default_provider', 'gemini');
 
         if ($default === 'gemini') {
-            $adapter = new GeminiAdapter();
+            $adapter = new GeminiAdapter;
             if ($adapter->isAvailable()) {
                 return $adapter;
             }
         } elseif ($default === 'openai') {
-            $adapter = new OpenAiAdapter();
+            $adapter = new OpenAiAdapter;
             if ($adapter->isAvailable()) {
                 return $adapter;
             }
         }
 
         // Fallback
-        return new LocalRegexFallbackAdapter();
+        return new LocalRegexFallbackAdapter;
     }
 
     /**
@@ -102,7 +103,7 @@ class AiParserService
                 $matchedAccountId = $matched->id;
             }
         }
-        if (!$matchedAccountId && $accounts->isNotEmpty()) {
+        if (! $matchedAccountId && $accounts->isNotEmpty()) {
             $matchedAccountId = $user->default_account_id ?? $accounts->first()->id;
         }
 
@@ -120,10 +121,10 @@ class AiParserService
                 $toAcc = $accounts->first(fn ($a) => mb_stripos(mb_strtolower($a->name), $tHint) !== false);
                 $matchedToAccountId = $toAcc?->id;
             }
-            if (!$matchedFromAccountId && $accounts->isNotEmpty()) {
+            if (! $matchedFromAccountId && $accounts->isNotEmpty()) {
                 $matchedFromAccountId = $user->default_account_id ?? $accounts->first()->id;
             }
-            if (!$matchedToAccountId && $accounts->count() > 1) {
+            if (! $matchedToAccountId && $accounts->count() > 1) {
                 $other = $accounts->first(fn ($a) => $a->id !== $matchedFromAccountId);
                 $matchedToAccountId = $other?->id;
             }
@@ -156,7 +157,7 @@ class AiParserService
     /**
      * Confirm parsed transaction data and save into real financial database.
      *
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      */
     public function confirm(User $user, array $data, ?string $logId = null): Transaction
     {
