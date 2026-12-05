@@ -5,7 +5,7 @@ namespace App\Services\Ai;
 class AiParseResult
 {
     /**
-     * @param array<int, string> $missingFields
+     * @param  array<int, string>  $missingFields
      */
     public function __construct(
         public readonly string $rawMessage,
@@ -70,4 +70,3 @@ class AiParseResult
         ];
     }
 }
-
