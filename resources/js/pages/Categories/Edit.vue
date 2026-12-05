@@ -1,17 +1,27 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, Save } from '@lucide/vue';
-import InputError from '@/components/InputError.vue';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { ArrowLeft, Loader2, Save, Trash2 } from '@lucide/vue';
+import { ref } from 'vue';
+import CategoryFormFields from '@/components/CategoryFormFields.vue';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import type { CategoryItem } from '@/lib/categories';
 
 defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'Categories',
+                title: 'Kategori',
                 href: '/categories',
             },
             {
-                title: 'Edit',
+                title: 'Edit Kategori',
                 href: '#',
             },
         ],
@@ -19,235 +29,169 @@ defineOptions({
 });
 
 const props = defineProps<{
-    category: any;
-    parentCategories: any[];
+    category: CategoryItem;
+    parentCategories: CategoryItem[];
     categoryTypes: string[];
 }>();
 
 const form = useForm({
     name: props.category.name,
     type: props.category.type,
-    parent_id: props.category.parent_id,
-    icon: props.category.icon || '🏷️',
+    parent_id: props.category.parent_id as string | null,
+    icon: props.category.icon || 'tag',
     color: props.category.color || '#3b82f6',
     is_active: props.category.is_active,
-    sort_order: props.category.sort_order,
+    sort_order: props.category.sort_order ?? 0,
 });
 
 const submit = () => {
     form.put(`/categories/${props.category.id}`);
 };
 
-const EMOJI_OPTIONS = [
-    '🏷️',
-    '🛒',
-    '🍽️',
-    '🚗',
-    '🏠',
-    '🏥',
-    '🎉',
-    '✈️',
-    '🎓',
-    '💼',
-    '💰',
-    '📈',
-    '📱',
-    '👗',
-    '🎮',
-];
-const COLOR_OPTIONS = [
-    '#ef4444',
-    '#f97316',
-    '#f59e0b',
-    '#84cc16',
-    '#22c55e',
-    '#10b981',
-    '#14b8a6',
-    '#06b6d4',
-    '#0ea5e9',
-    '#3b82f6',
-    '#6366f1',
-    '#8b5cf6',
-    '#a855f7',
-    '#d946ef',
-    '#f43f5e',
-];
+const showDeleteDialog = ref(false);
+const isDeleting = ref(false);
+
+const executeDelete = () => {
+    isDeleting.value = true;
+    router.delete(`/categories/${props.category.id}`, {
+        onFinish: () => {
+            isDeleting.value = false;
+            showDeleteDialog.value = false;
+        },
+    });
+};
 </script>
 
 <template>
-    <Head title="Edit Category" />
+    <Head :title="`Edit ${category.name}`" />
 
     <div
-        class="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-4 md:p-6 lg:p-8"
+        class="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 p-4 md:p-6 lg:gap-6 lg:p-8"
     >
-        <div class="flex items-center gap-4">
+        <!-- Header -->
+        <div class="flex items-start gap-3">
             <Link
                 href="/categories"
-                class="inline-flex h-9 w-9 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-sm hover:bg-muted hover:text-foreground"
+                aria-label="Kembali ke daftar kategori"
+                class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
             >
-                <ArrowLeft class="h-4 w-4" />
-                <span class="sr-only">Back</span>
+                <ArrowLeft class="size-4" aria-hidden="true" />
             </Link>
-            <h1 class="text-2xl font-bold tracking-tight">Edit Category</h1>
+            <div class="min-w-0">
+                <h1 class="text-2xl font-semibold tracking-tight text-balance">
+                    Edit Kategori
+                </h1>
+                <p class="mt-0.5 text-sm text-pretty text-muted-foreground">
+                    Perbarui nama, ikon, warna, atau status aktif kategori
+                    <span class="font-medium text-foreground">
+                        {{ category.name }} </span
+                    >.
+                </p>
+            </div>
         </div>
 
-        <div class="rounded-xl border bg-card text-card-foreground shadow">
-            <form @submit.prevent="submit" class="p-6">
-                <div class="grid gap-6">
-                    <div class="grid gap-2">
-                        <label
-                            for="name"
-                            class="text-sm leading-none font-medium"
-                            >Name</label
-                        >
-                        <input
-                            id="name"
-                            v-model="form.name"
-                            type="text"
-                            class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                            required
-                        />
-                        <InputError :message="form.errors.name" />
-                    </div>
+        <!-- Form Card -->
+        <form
+            class="overflow-hidden rounded-xl border bg-card"
+            @submit.prevent="submit"
+        >
+            <CategoryFormFields
+                v-model:name="form.name"
+                v-model:type="form.type"
+                v-model:parent-id="form.parent_id"
+                v-model:icon="form.icon"
+                v-model:color="form.color"
+                v-model:is-active="form.is_active"
+                :parent-categories="parentCategories"
+                :category-types="categoryTypes"
+                :errors="form.errors"
+                :is-system="category.is_system"
+                show-active-toggle
+            />
 
-                    <div class="grid gap-2">
-                        <label
-                            for="type"
-                            class="text-sm leading-none font-medium"
-                            >Type</label
-                        >
-                        <select
-                            id="type"
-                            v-model="form.type"
-                            class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm capitalize ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                            required
-                            :disabled="category.is_system"
-                        >
-                            <option
-                                v-for="type in categoryTypes"
-                                :key="type"
-                                :value="type"
-                            >
-                                {{ type }}
-                            </option>
-                        </select>
-                        <InputError :message="form.errors.type" />
-                        <p
-                            v-if="category.is_system"
-                            class="text-xs text-muted-foreground"
-                        >
-                            System category types cannot be changed.
-                        </p>
-                    </div>
-
-                    <div class="grid gap-2" v-if="parentCategories.length > 0">
-                        <label
-                            for="parent_id"
-                            class="text-sm leading-none font-medium"
-                            >Parent Category (Optional)</label
-                        >
-                        <select
-                            id="parent_id"
-                            v-model="form.parent_id"
-                            class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-                        >
-                            <option :value="null">
-                                -- None (Top Level) --
-                            </option>
-                            <option
-                                v-for="parent in parentCategories"
-                                :key="parent.id"
-                                :value="parent.id"
-                            >
-                                {{ parent.name }}
-                            </option>
-                        </select>
-                        <InputError :message="form.errors.parent_id" />
-                    </div>
-
-                    <div class="flex items-center space-x-2">
-                        <input
-                            type="checkbox"
-                            id="is_active"
-                            v-model="form.is_active"
-                            class="h-4 w-4 rounded border-input bg-background text-primary focus:ring-primary focus:ring-offset-background"
-                        />
-                        <label
-                            for="is_active"
-                            class="text-sm leading-none font-medium"
-                        >
-                            Active (Available for new transactions)
-                        </label>
-                    </div>
-
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div class="grid gap-2">
-                            <label class="text-sm leading-none font-medium"
-                                >Icon</label
-                            >
-                            <div class="flex flex-wrap gap-2">
-                                <button
-                                    type="button"
-                                    v-for="emoji in EMOJI_OPTIONS"
-                                    :key="emoji"
-                                    @click="form.icon = emoji"
-                                    class="flex h-10 w-10 items-center justify-center rounded-md border text-lg transition-colors hover:bg-muted"
-                                    :class="
-                                        form.icon === emoji
-                                            ? 'border-primary bg-primary/10 ring-1 ring-primary'
-                                            : 'border-input bg-background'
-                                    "
-                                >
-                                    {{ emoji }}
-                                </button>
-                            </div>
-                            <InputError :message="form.errors.icon" />
-                        </div>
-
-                        <div class="grid gap-2">
-                            <label class="text-sm leading-none font-medium"
-                                >Color</label
-                            >
-                            <div class="flex flex-wrap gap-2">
-                                <button
-                                    type="button"
-                                    v-for="color in COLOR_OPTIONS"
-                                    :key="color"
-                                    @click="form.color = color"
-                                    class="flex h-8 w-8 items-center justify-center rounded-full transition-transform hover:scale-110"
-                                    :class="
-                                        form.color === color
-                                            ? 'ring-2 ring-foreground ring-offset-2 ring-offset-background'
-                                            : ''
-                                    "
-                                    :style="{ backgroundColor: color }"
-                                    :aria-label="`Select color ${color}`"
-                                ></button>
-                            </div>
-                            <InputError :message="form.errors.color" />
-                        </div>
-                    </div>
+            <div
+                class="flex flex-col-reverse items-stretch justify-between gap-3 border-t px-4 py-4 sm:flex-row sm:items-center sm:px-6"
+            >
+                <div>
+                    <button
+                        v-if="!category.is_system"
+                        type="button"
+                        class="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-destructive/30 px-3.5 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 sm:min-h-10 sm:w-auto"
+                        @click="showDeleteDialog = true"
+                    >
+                        <Trash2 class="size-4" aria-hidden="true" />
+                        Hapus Kategori
+                    </button>
                 </div>
 
                 <div
-                    class="mt-8 flex items-center justify-end gap-4 border-t pt-6"
+                    class="flex flex-col-reverse items-stretch gap-2.5 sm:flex-row sm:items-center"
                 >
                     <Link
                         href="/categories"
-                        class="text-sm font-medium text-muted-foreground hover:text-foreground"
+                        class="inline-flex min-h-11 items-center justify-center rounded-lg border px-4 text-sm font-medium text-foreground transition-colors hover:bg-accent sm:min-h-10"
                     >
-                        Cancel
+                        Batal
                     </Link>
                     <button
                         type="submit"
                         :disabled="form.processing"
-                        class="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+                        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-10"
                     >
-                        <Save class="h-4 w-4" />
-                        {{ form.processing ? 'Saving...' : 'Save Changes' }}
+                        <Loader2
+                            v-if="form.processing"
+                            class="size-4 animate-spin"
+                            aria-hidden="true"
+                        />
+                        <Save v-else class="size-4" aria-hidden="true" />
+                        {{
+                            form.processing
+                                ? 'Menyimpan...'
+                                : 'Simpan Perubahan'
+                        }}
                     </button>
                 </div>
-            </form>
-        </div>
+            </div>
+        </form>
+
+        <!-- Delete Confirmation Dialog -->
+        <Dialog v-model:open="showDeleteDialog">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Hapus Kategori?</DialogTitle>
+                    <DialogDescription>
+                        Yakin ingin menghapus kategori
+                        <span class="font-semibold text-foreground">
+                            "{{ category.name }}" </span
+                        >? Transaksi yang sudah menggunakan kategori ini tetap
+                        tersimpan sebagai Tanpa Kategori.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <DialogFooter>
+                    <button
+                        type="button"
+                        :disabled="isDeleting"
+                        class="inline-flex min-h-11 items-center justify-center rounded-lg border px-4 text-sm font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-50 sm:min-h-10"
+                        @click="showDeleteDialog = false"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="button"
+                        :disabled="isDeleting"
+                        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-destructive px-4 text-sm font-medium text-destructive-foreground transition-colors hover:bg-destructive/90 disabled:opacity-50 sm:min-h-10"
+                        @click="executeDelete"
+                    >
+                        <Loader2
+                            v-if="isDeleting"
+                            class="size-4 animate-spin"
+                            aria-hidden="true"
+                        />
+                        {{ isDeleting ? 'Menghapus...' : 'Hapus Kategori' }}
+                    </button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>
