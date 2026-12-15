@@ -212,4 +212,59 @@ class BudgetServiceTest extends TestCase
         $none = $this->budgetService->getCurrentBudgetForUser($this->user, Carbon::parse('2026-12-15'));
         $this->assertNull($none);
     }
+
+    public function test_global_budget_sums_all_expenses_including_uncategorized_and_builds_breakdown(): void
+    {
+        $budget = $this->budgetService->createBudget(
+            $this->user,
+            [
+                'name' => 'Jatah Bulanan Global',
+                'period_start' => '2026-11-01',
+                'period_end' => '2026-11-30',
+                'total_budget' => 1500000,
+            ],
+            []
+        );
+
+        $this->transactionService->createExpense([
+            'user_id' => $this->user->id,
+            'account_id' => $this->account->id,
+            'category_id' => $this->foodCategory->id,
+            'amount' => 750000,
+            'date' => '2026-11-05',
+            'description' => 'Makan harian',
+        ]);
+
+        $this->transactionService->createExpense([
+            'user_id' => $this->user->id,
+            'account_id' => $this->account->id,
+            'category_id' => $this->transportCategory->id,
+            'amount' => 250000,
+            'date' => '2026-11-10',
+            'description' => 'Bensin',
+        ]);
+
+        $this->transactionService->createExpense([
+            'user_id' => $this->user->id,
+            'account_id' => $this->account->id,
+            'category_id' => null,
+            'amount' => 200000,
+            'date' => '2026-11-15',
+            'description' => 'Lain-lain tanpa kategori',
+        ]);
+
+        $progress = $this->budgetService->getBudgetWithProgress($budget);
+
+        $this->assertSame('global', $progress['mode']);
+        $this->assertSame(1500000, $progress['total_budget']);
+        $this->assertSame(1200000, $progress['total_spent']);
+        $this->assertSame(300000, $progress['total_remaining']);
+        $this->assertSame(80.0, $progress['percentage']);
+        $this->assertSame('warning', $progress['status']);
+        $this->assertCount(0, $progress['items']);
+        $this->assertCount(3, $progress['category_breakdown']);
+        $this->assertSame('Makanan & Minuman', $progress['category_breakdown'][0]['category']['name']);
+        $this->assertSame(750000, $progress['category_breakdown'][0]['spent']);
+        $this->assertSame('Tanpa Kategori', $progress['category_breakdown'][2]['category']['name']);
+    }
 }
