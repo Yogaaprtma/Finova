@@ -163,12 +163,24 @@ class DashboardServiceTest extends TestCase
 
     public function test_get_asset_allocation_data(): void
     {
+        AssetAccount::create([
+            'user_id' => $this->user->id,
+            'name' => 'BMRI',
+            'type' => AssetType::STOCK,
+            'currency' => 'IDR',
+            'quantity' => 33,
+            'current_price' => 3770,
+        ]);
+
         $allocation = $this->dashboardService->getAssetAllocationData((string) $this->user->id, 5000000);
 
-        $this->assertEquals(5000000, $allocation['total']);
-        $this->assertNotEmpty($allocation['items']);
+        // 5,000,000 cash + (33 lots * 100 * 3,770 = 12,441,000) stocks = 17,441,000
+        $this->assertEquals(17441000, $allocation['total']);
+        $this->assertCount(2, $allocation['items']);
         $this->assertEquals('Cash & Bank', $allocation['items'][0]['label']);
-        $this->assertEquals(100.0, $allocation['items'][0]['percentage']);
+        $this->assertEquals(5000000, $allocation['items'][0]['value']);
+        $this->assertEquals('Stocks', $allocation['items'][1]['label']);
+        $this->assertEquals(12441000, $allocation['items'][1]['value']);
     }
 
     public function test_dashboard_data_is_cached_and_cleared(): void
