@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\AccountService;
 use App\Services\TransactionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class TransactionTest extends TestCase
@@ -295,5 +296,18 @@ class TransactionTest extends TestCase
 
         // Attempt delete
         $this->actingAs($this->user)->delete("/transactions/{$transaction->id}")->assertForbidden();
+    }
+
+    public function test_transaction_create_prefills_query_parameters_for_zakat_shortcut(): void
+    {
+        $this->actingAs($this->user)
+            ->get('/transactions/create?type=expense&amount=300000&description=Penyaluran+Zakat+Penghasilan')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Transactions/Create')
+                ->where('type', 'expense')
+                ->where('prefillAmount', 300000)
+                ->where('prefillDescription', 'Penyaluran Zakat Penghasilan')
+            );
     }
 }
