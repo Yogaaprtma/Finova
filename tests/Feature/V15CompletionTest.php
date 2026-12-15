@@ -308,6 +308,8 @@ class V15CompletionTest extends TestCase
         $this->assertStringContainsString("'=SUM(A1:A2)", $accCsv);
         $this->assertStringNotContainsString('Rahasia User Lain', $accCsv);
 
+        $this->user->update(['timezone' => 'Asia/Jakarta']);
+
         AssetAccount::create([
             'user_id' => $this->user->id,
             'name' => '+CMD()',
@@ -318,6 +320,17 @@ class V15CompletionTest extends TestCase
             'quantity' => 2,
             'avg_purchase_price' => 9000,
             'current_price' => 10000,
+            'last_price_update' => '2026-12-19 03:23:00',
+        ]);
+
+        AssetAccount::create([
+            'user_id' => $this->user->id,
+            'name' => 'Motor Vario',
+            'type' => AssetType::VEHICLE,
+            'currency' => 'IDR',
+            'quantity' => 1,
+            'avg_purchase_price' => 25000000,
+            'manual_value' => 22000000,
         ]);
 
         $assetRes = $this->actingAs($this->user)->get('/assets/export');
@@ -327,5 +340,7 @@ class V15CompletionTest extends TestCase
         $this->assertStringStartsWith("\xEF\xBB\xBF", $assetCsv);
         $this->assertStringContainsString("'+CMD()", $assetCsv);
         $this->assertStringContainsString('BBCA', $assetCsv);
+        $this->assertStringContainsString('2026-12-19 10:23', $assetCsv);
+        $this->assertStringContainsString('"Motor Vario",Kendaraan,,,IDR,1,25000000,22000000,22000000,25000000,-3000000,-12', $assetCsv);
     }
 }
