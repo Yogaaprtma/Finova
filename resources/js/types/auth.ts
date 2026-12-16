@@ -18,6 +18,7 @@ export type User = {
 
 export type Auth = {
     user: User;
+    mustVerifyEmail?: boolean;
 };
 
 export type Passkey = {
