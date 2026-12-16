@@ -199,4 +199,102 @@ class AssetTest extends TestCase
 
         $response->assertNotFound();
     }
+
+    public function test_stock_store_ignores_zero_manual_value_and_preserves_decimal_average_price(): void
+    {
+        $response = $this->actingAs($this->user)->post(route('assets.store'), [
+            'name' => 'Bank Mandiri',
+            'type' => AssetType::STOCK->value,
+            'platform' => 'Stockbit',
+            'ticker' => 'BMRI',
+            'currency' => 'IDR',
+            'quantity' => 33,
+            'avg_purchase_price' => 4165.93,
+            'current_price' => 3770,
+            'manual_value' => 0,
+        ]);
+
+        $asset = AssetAccount::where('ticker', 'BMRI')->firstOrFail();
+        $response->assertRedirect(route('assets.show', $asset->id));
+
+        $this->assertNull($asset->manual_value);
+        $this->assertEquals(33.0, (float) $asset->quantity);
+        $this->assertEquals(4165.93, (float) $asset->avg_purchase_price);
+        $this->assertEquals(3770.0, (float) $asset->current_price);
+        $this->assertSame(12441000, $asset->current_value);
+        $this->assertSame(13747569, $asset->cost_basis);
+        $this->assertSame(-1306569, $asset->unrealized_pnl);
+        $this->assertEquals(-9.5, $asset->unrealized_pnl_percentage);
+    }
+
+    public function test_stock_update_clears_corrupt_manual_value_and_updates_decimal_avg_price(): void
+    {
+        $asset = AssetAccount::create([
+            'user_id' => $this->user->id,
+            'name' => 'Bank Mandiri',
+            'type' => AssetType::STOCK,
+            'platform' => 'Stockbit',
+            'ticker' => 'BMRI',
+            'currency' => 'IDR',
+            'quantity' => 33,
+            'avg_purchase_price' => 4165,
+            'current_price' => 3770,
+            'manual_value' => 0,
+        ]);
+
+        // Even before update, model accessor ignores manual_value for non-manual stock
+        $this->assertSame(12441000, $asset->current_value);
+
+        $this->actingAs($this->user)->put(route('assets.update', $asset->id), [
+            'name' => 'Bank Mandiri',
+            'platform' => 'Stockbit',
+            'ticker' => 'BMRI',
+            'currency' => 'IDR',
+            'quantity' => 33,
+            'avg_purchase_price' => 4165.93,
+            'current_price' => 3770,
+            'manual_value' => null,
+            'is_active' => true,
+        ])->assertRedirect(route('assets.show', $asset->id));
+
+        $asset->refresh();
+        $this->assertNull($asset->manual_value);
+        $this->assertEquals(4165.93, (float) $asset->avg_purchase_price);
+        $this->assertSame(12441000, $asset->current_value);
+        $this->assertSame(13747569, $asset->cost_basis);
+    }
+
+    public function test_user_can_recreate_asset_with_same_name_after_soft_delete(): void
+    {
+        $asset = AssetAccount::create([
+            'user_id' => $this->user->id,
+            'name' => 'Bank Mandiri',
+            'type' => AssetType::STOCK,
+            'ticker' => 'BMRI',
+            'quantity' => 33,
+            'avg_purchase_price' => 4165,
+            'current_price' => 3770,
+        ]);
+
+        $this->actingAs($this->user)->delete(route('assets.destroy', $asset->id))
+            ->assertRedirect(route('assets.index'));
+
+        $this->assertSoftDeleted('asset_accounts', ['id' => $asset->id]);
+
+        // Re-creating an asset with the exact same name must succeed
+        $this->actingAs($this->user)->post(route('assets.store'), [
+            'name' => 'Bank Mandiri',
+            'type' => AssetType::STOCK->value,
+            'platform' => 'Stockbit',
+            'ticker' => 'BMRI',
+            'currency' => 'IDR',
+            'quantity' => 33,
+            'avg_purchase_price' => 4165.93,
+            'current_price' => 3770,
+            'manual_value' => null,
+        ])->assertRedirect();
+
+        $this->assertSame(1, AssetAccount::where('user_id', $this->user->id)->where('name', 'Bank Mandiri')->count());
+        $this->assertSame(2, AssetAccount::withTrashed()->where('user_id', $this->user->id)->where('name', 'Bank Mandiri')->count());
+    }
 }
