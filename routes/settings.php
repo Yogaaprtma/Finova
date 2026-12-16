@@ -10,9 +10,16 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('settings/whatsapp/send-otp', [ProfileController::class, 'sendWhatsAppOtp'])
+        ->middleware('throttle:whatsapp-otp')
+        ->name('profile.whatsapp.send-otp');
+    Route::post('settings/whatsapp/verify-otp', [ProfileController::class, 'verifyWhatsAppOtp'])
+        ->middleware('throttle:10,1')
+        ->name('profile.whatsapp.verify-otp');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('settings/export-backup', [ProfileController::class, 'exportBackup'])->name('profile.export-backup');
     Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])
