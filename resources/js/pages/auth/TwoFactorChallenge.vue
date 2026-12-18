@@ -18,18 +18,18 @@ const code = ref<string>('');
 const authConfigContent = computed<TwoFactorConfigContent>(() => {
     if (showRecoveryInput.value) {
         return {
-            title: 'Recovery code',
+            title: 'Kode Pemulihan',
             description:
-                'Please confirm access to your account by entering one of your emergency recovery codes.',
-            buttonText: 'login using an authentication code',
+                'Konfirmasi akses akun dengan memasukkan salah satu kode pemulihan darurat Anda.',
+            buttonText: 'masuk dengan kode autentikator',
         };
     }
 
     return {
-        title: 'Authentication code',
+        title: 'Kode Autentikasi 2FA',
         description:
-            'Enter the authentication code provided by your authenticator application.',
-        buttonText: 'login using a recovery code',
+            'Masukkan 6 digit kode dari aplikasi autentikator di perangkat Anda.',
+        buttonText: 'masuk dengan kode pemulihan',
     };
 });
 
@@ -48,7 +48,7 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
 </script>
 
 <template>
-    <Head title="Two-factor authentication" />
+    <Head title="Autentikasi Dua Faktor" />
 
     <div class="space-y-6">
         <template v-if="!showRecoveryInput">
@@ -56,8 +56,8 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                 v-bind="store.form()"
                 class="space-y-4"
                 reset-on-error
-                @error="code = ''"
                 #default="{ errors, processing, clearErrors }"
+                @error="code = ''"
             >
                 <input type="hidden" name="code" :value="code" />
                 <div
@@ -82,14 +82,20 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                     </div>
                     <InputError :message="errors.code" />
                 </div>
-                <Button type="submit" class="w-full" :disabled="processing"
-                    >Continue</Button
+
+                <Button
+                    type="submit"
+                    class="min-h-11 w-full rounded-xl"
+                    :disabled="processing"
                 >
+                    Lanjutkan
+                </Button>
+
                 <div class="text-center text-sm text-muted-foreground">
-                    <span>or you can </span>
+                    <span>atau Anda bisa </span>
                     <button
                         type="button"
-                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors hover:decoration-current! dark:decoration-neutral-500"
                         @click="() => toggleRecoveryMode(clearErrors)"
                     >
                         {{ authConfigContent.buttonText }}
@@ -108,20 +114,25 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                 <Input
                     name="recovery_code"
                     type="text"
-                    placeholder="Enter recovery code"
+                    placeholder="Masukkan kode pemulihan"
+                    class="min-h-11 text-base sm:text-sm"
                     :autofocus="showRecoveryInput"
                     required
                 />
                 <InputError :message="errors.recovery_code" />
-                <Button type="submit" class="w-full" :disabled="processing"
-                    >Continue</Button
+                <Button
+                    type="submit"
+                    class="min-h-11 w-full rounded-xl"
+                    :disabled="processing"
                 >
+                    Lanjutkan
+                </Button>
 
                 <div class="text-center text-sm text-muted-foreground">
-                    <span>or you can </span>
+                    <span>atau Anda bisa </span>
                     <button
                         type="button"
-                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors hover:decoration-current! dark:decoration-neutral-500"
                         @click="() => toggleRecoveryMode(clearErrors)"
                     >
                         {{ authConfigContent.buttonText }}
