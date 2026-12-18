@@ -12,9 +12,9 @@ import { email } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Forgot Password',
+        title: 'Lupa Kata Sandi',
         description:
-            'Enter your registered email address to receive password reset instructions',
+            'Masukkan alamat email terdaftar untuk menerima tautan pengaturan ulang kata sandi.',
     },
 });
 
@@ -24,11 +24,11 @@ defineProps<{
 </script>
 
 <template>
-    <Head title="Forgot password" />
+    <Head title="Lupa Kata Sandi" />
 
     <div
         v-if="status"
-        class="mb-4 rounded-xl border border-green-500/20 bg-green-500/10 p-3 text-center text-sm font-medium text-green-500"
+        class="mb-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-center text-sm font-medium text-emerald-700 dark:text-emerald-400"
     >
         {{ status }}
     </div>
@@ -43,20 +43,21 @@ defineProps<{
                 for="email"
                 class="text-xs font-medium text-foreground sm:text-sm"
             >
-                Email Address
+                Alamat Email
             </Label>
             <div class="relative">
                 <Mail
                     class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
                 />
                 <Input
                     id="email"
                     type="email"
                     name="email"
-                    autocomplete="off"
+                    autocomplete="email"
                     autofocus
-                    placeholder="name@company.com"
-                    class="h-11 rounded-2xl border-border/80 bg-input/40 pl-10 text-sm transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 dark:bg-[#131622]/80"
+                    placeholder="nama@contoh.com"
+                    class="h-11 rounded-xl border-border/80 bg-input/40 pl-10 text-base transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 sm:text-sm dark:bg-[#131622]/80"
                 />
             </div>
             <InputError :message="errors.email" />
@@ -64,21 +65,21 @@ defineProps<{
 
         <Button
             type="submit"
-            class="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-0 bg-blue-600 font-semibold text-white shadow-lg shadow-blue-500/25 transition-all duration-200 hover:bg-blue-500 hover:shadow-blue-500/40 active:scale-[0.99]"
+            class="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-0 bg-primary font-semibold text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[0.99]"
             :disabled="processing"
             data-test="email-password-reset-link-button"
         >
             <Spinner v-if="processing" class="size-4" />
-            <span>Email password reset link</span>
+            <span>Kirim Tautan Reset Kata Sandi</span>
         </Button>
 
         <div class="pt-2 text-center text-xs text-muted-foreground sm:text-sm">
-            <span>Remember your password?</span>
+            <span>Ingat kata sandi Anda?</span>
             <TextLink
                 :href="login()"
                 class="ml-1 font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-400"
             >
-                Return to sign in
+                Kembali ke halaman masuk
             </TextLink>
         </div>
     </Form>
