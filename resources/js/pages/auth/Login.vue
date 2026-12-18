@@ -15,8 +15,9 @@ import { request } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Welcome Back',
-        description: 'Welcome Back, Please enter Your details',
+        title: 'Selamat Datang Kembali',
+        description:
+            'Masuk ke akun Finova Anda untuk memantau keuangan hari ini.',
     },
 });
 
@@ -27,7 +28,7 @@ defineProps<{
 </script>
 
 <template>
-    <Head title="Log in" />
+    <Head title="Masuk" />
 
     <div
         v-if="status"
@@ -49,11 +50,12 @@ defineProps<{
                     for="email"
                     class="text-xs font-medium text-foreground sm:text-sm"
                 >
-                    Email Address
+                    Alamat Email
                 </Label>
                 <div class="relative">
                     <Mail
                         class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
                     />
                     <Input
                         id="email"
@@ -63,8 +65,8 @@ defineProps<{
                         autofocus
                         :tabindex="1"
                         autocomplete="email"
-                        placeholder="name@company.com"
-                        class="h-11 rounded-2xl border-border/80 bg-input/40 pl-10 text-sm transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 dark:bg-[#131622]/80"
+                        placeholder="nama@contoh.com"
+                        class="h-11 rounded-xl border-border/80 bg-input/40 pl-10 text-base transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 sm:text-sm dark:bg-[#131622]/80"
                     />
                 </div>
                 <InputError :message="errors.email" />
@@ -76,7 +78,7 @@ defineProps<{
                     for="password"
                     class="text-xs font-medium text-foreground sm:text-sm"
                 >
-                    Password
+                    Kata Sandi
                 </Label>
                 <PasswordInput
                     id="password"
@@ -85,7 +87,7 @@ defineProps<{
                     :tabindex="2"
                     autocomplete="current-password"
                     placeholder="••••••••"
-                    class="h-11 rounded-2xl border-border/80 bg-input/40 text-sm transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 dark:bg-[#131622]/80"
+                    class="h-11 rounded-xl border-border/80 bg-input/40 text-base transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 sm:text-sm dark:bg-[#131622]/80"
                 />
                 <InputError :message="errors.password" />
             </div>
@@ -102,7 +104,7 @@ defineProps<{
                         :tabindex="3"
                         class="rounded-md border-border/80 data-[state=checked]:border-blue-600 data-[state=checked]:bg-blue-600"
                     />
-                    <span>Remember me</span>
+                    <span>Ingat saya</span>
                 </Label>
                 <TextLink
                     v-if="canResetPassword"
@@ -110,24 +112,24 @@ defineProps<{
                     class="text-xs font-medium text-blue-600 transition-colors hover:text-blue-500 sm:text-sm dark:text-blue-400"
                     :tabindex="5"
                 >
-                    Forgot password?
+                    Lupa kata sandi?
                 </TextLink>
             </div>
 
-            <!-- Submit Button (Continue) -->
+            <!-- Submit Button -->
             <Button
                 type="submit"
-                class="mt-2 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-0 bg-blue-600 font-semibold text-white shadow-lg shadow-blue-500/25 transition-all duration-200 hover:bg-blue-500 hover:shadow-blue-500/40 active:scale-[0.99]"
+                class="mt-2 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-0 bg-primary font-semibold text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[0.99]"
                 :tabindex="4"
                 :disabled="processing"
                 data-test="login-button"
             >
                 <Spinner v-if="processing" class="size-4" />
-                <span>Continue</span>
+                <span>Masuk</span>
             </Button>
         </div>
 
-        <!-- Or Continue With Divider -->
+        <!-- Divider -->
         <div class="relative my-2">
             <div class="absolute inset-0 flex items-center">
                 <div class="w-full border-t border-border/70" />
@@ -136,7 +138,7 @@ defineProps<{
                 <span
                     class="bg-background px-3 font-medium text-muted-foreground"
                 >
-                    Or Continue With
+                    Atau lanjutkan dengan
                 </span>
             </div>
         </div>
@@ -147,8 +149,8 @@ defineProps<{
             <a
                 href="/auth/google/redirect"
                 class="flex size-11 items-center justify-center rounded-full border border-border bg-background shadow-sm transition-all duration-200 hover:scale-105 hover:bg-muted/50 active:scale-95"
-                aria-label="Continue with Google"
-                title="Continue with Google"
+                aria-label="Lanjutkan dengan Google"
+                title="Lanjutkan dengan Google"
             >
                 <svg class="size-5" viewBox="0 0 24 24">
                     <path
@@ -174,8 +176,8 @@ defineProps<{
             <a
                 href="/auth/apple/redirect"
                 class="flex size-11 items-center justify-center rounded-full bg-slate-900 text-white shadow-sm transition-all duration-200 hover:scale-105 hover:bg-black active:scale-95 dark:bg-white dark:text-black"
-                aria-label="Continue with Apple"
-                title="Continue with Apple"
+                aria-label="Lanjutkan dengan Apple"
+                title="Lanjutkan dengan Apple"
             >
                 <svg class="size-5 fill-current" viewBox="0 0 24 24">
                     <path
@@ -188,8 +190,8 @@ defineProps<{
             <a
                 href="/auth/facebook/redirect"
                 class="flex size-11 items-center justify-center rounded-full bg-[#1877F2] text-white shadow-sm transition-all duration-200 hover:scale-105 hover:bg-[#166fe5] active:scale-95"
-                aria-label="Continue with Facebook"
-                title="Continue with Facebook"
+                aria-label="Lanjutkan dengan Facebook"
+                title="Lanjutkan dengan Facebook"
             >
                 <svg class="size-5 fill-current" viewBox="0 0 24 24">
                     <path
@@ -201,13 +203,13 @@ defineProps<{
 
         <!-- Bottom Switch Helper -->
         <div class="pt-2 text-center text-xs text-muted-foreground sm:text-sm">
-            Don't have an account?
+            Belum punya akun?
             <TextLink
                 :href="register()"
                 :tabindex="6"
                 class="ml-1 font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-400"
             >
-                Sign up
+                Daftar sekarang
             </TextLink>
         </div>
     </Form>
