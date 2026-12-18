@@ -17,14 +17,15 @@ defineProps<{
 
 defineOptions({
     layout: {
-        title: 'Create an Account',
-        description: 'Start managing your wealth and financial freedom today',
+        title: 'Buat Akun Baru',
+        description:
+            'Mulai kelola arus kas, anggaran, dan portofolio kekayaan Anda hari ini.',
     },
 });
 </script>
 
 <template>
-    <Head title="Register" />
+    <Head title="Daftar" />
 
     <Form
         v-bind="store.form()"
@@ -39,11 +40,12 @@ defineOptions({
                     for="name"
                     class="text-xs font-medium text-foreground sm:text-sm"
                 >
-                    Full Name
+                    Nama Lengkap
                 </Label>
                 <div class="relative">
                     <User
                         class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
                     />
                     <Input
                         id="name"
@@ -53,8 +55,8 @@ defineOptions({
                         :tabindex="1"
                         autocomplete="name"
                         name="name"
-                        placeholder="Your full name"
-                        class="h-11 rounded-2xl border-border/80 bg-input/40 pl-10 text-sm transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 dark:bg-[#131622]/80"
+                        placeholder="Nama lengkap Anda"
+                        class="h-11 rounded-xl border-border/80 bg-input/40 pl-10 text-base transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 sm:text-sm dark:bg-[#131622]/80"
                     />
                 </div>
                 <InputError :message="errors.name" />
@@ -66,11 +68,12 @@ defineOptions({
                     for="email"
                     class="text-xs font-medium text-foreground sm:text-sm"
                 >
-                    Email Address
+                    Alamat Email
                 </Label>
                 <div class="relative">
                     <Mail
                         class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
                     />
                     <Input
                         id="email"
@@ -79,8 +82,8 @@ defineOptions({
                         :tabindex="2"
                         autocomplete="email"
                         name="email"
-                        placeholder="name@company.com"
-                        class="h-11 rounded-2xl border-border/80 bg-input/40 pl-10 text-sm transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 dark:bg-[#131622]/80"
+                        placeholder="nama@contoh.com"
+                        class="h-11 rounded-xl border-border/80 bg-input/40 pl-10 text-base transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 sm:text-sm dark:bg-[#131622]/80"
                     />
                 </div>
                 <InputError :message="errors.email" />
@@ -92,7 +95,7 @@ defineOptions({
                     for="password"
                     class="text-xs font-medium text-foreground sm:text-sm"
                 >
-                    Password
+                    Kata Sandi
                 </Label>
                 <PasswordInput
                     id="password"
@@ -100,9 +103,9 @@ defineOptions({
                     :tabindex="3"
                     autocomplete="new-password"
                     name="password"
-                    placeholder="Create a secure password"
+                    placeholder="Buat kata sandi minimal 8 karakter"
                     :passwordrules="passwordRules"
-                    class="h-11 rounded-2xl border-border/80 bg-input/40 text-sm transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 dark:bg-[#131622]/80"
+                    class="h-11 rounded-xl border-border/80 bg-input/40 text-base transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 sm:text-sm dark:bg-[#131622]/80"
                 />
                 <InputError :message="errors.password" />
             </div>
@@ -113,7 +116,7 @@ defineOptions({
                     for="password_confirmation"
                     class="text-xs font-medium text-foreground sm:text-sm"
                 >
-                    Confirm Password
+                    Konfirmasi Kata Sandi
                 </Label>
                 <PasswordInput
                     id="password_confirmation"
@@ -121,27 +124,27 @@ defineOptions({
                     :tabindex="4"
                     autocomplete="new-password"
                     name="password_confirmation"
-                    placeholder="Repeat your password"
+                    placeholder="Ulangi kata sandi Anda"
                     :passwordrules="passwordRules"
-                    class="h-11 rounded-2xl border-border/80 bg-input/40 text-sm transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 dark:bg-[#131622]/80"
+                    class="h-11 rounded-xl border-border/80 bg-input/40 text-base transition-all placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-blue-500/25 sm:text-sm dark:bg-[#131622]/80"
                 />
                 <InputError :message="errors.password_confirmation" />
             </div>
 
-            <!-- Submit Button (Create Account) -->
+            <!-- Submit Button -->
             <Button
                 type="submit"
-                class="mt-2 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-0 bg-blue-600 font-semibold text-white shadow-lg shadow-blue-500/25 transition-all duration-200 hover:bg-blue-500 hover:shadow-blue-500/40 active:scale-[0.99]"
+                class="mt-2 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-0 bg-primary font-semibold text-primary-foreground transition-all duration-200 hover:bg-primary/90 active:scale-[0.99]"
                 tabindex="5"
                 :disabled="processing"
                 data-test="register-user-button"
             >
                 <Spinner v-if="processing" class="size-4" />
-                <span>Create Account</span>
+                <span>Daftar Akun</span>
             </Button>
         </div>
 
-        <!-- Or Continue With Divider -->
+        <!-- Divider -->
         <div class="relative my-1">
             <div class="absolute inset-0 flex items-center">
                 <div class="w-full border-t border-border/70" />
@@ -150,7 +153,7 @@ defineOptions({
                 <span
                     class="bg-background px-3 font-medium text-muted-foreground"
                 >
-                    Or Continue With
+                    Atau lanjutkan dengan
                 </span>
             </div>
         </div>
@@ -161,8 +164,8 @@ defineOptions({
             <a
                 href="/auth/google/redirect"
                 class="flex size-11 items-center justify-center rounded-full border border-border bg-background shadow-sm transition-all duration-200 hover:scale-105 hover:bg-muted/50 active:scale-95"
-                aria-label="Continue with Google"
-                title="Continue with Google"
+                aria-label="Lanjutkan dengan Google"
+                title="Lanjutkan dengan Google"
             >
                 <svg class="size-5" viewBox="0 0 24 24">
                     <path
@@ -188,8 +191,8 @@ defineOptions({
             <a
                 href="/auth/apple/redirect"
                 class="flex size-11 items-center justify-center rounded-full bg-slate-900 text-white shadow-sm transition-all duration-200 hover:scale-105 hover:bg-black active:scale-95 dark:bg-white dark:text-black"
-                aria-label="Continue with Apple"
-                title="Continue with Apple"
+                aria-label="Lanjutkan dengan Apple"
+                title="Lanjutkan dengan Apple"
             >
                 <svg class="size-5 fill-current" viewBox="0 0 24 24">
                     <path
@@ -202,8 +205,8 @@ defineOptions({
             <a
                 href="/auth/facebook/redirect"
                 class="flex size-11 items-center justify-center rounded-full bg-[#1877F2] text-white shadow-sm transition-all duration-200 hover:scale-105 hover:bg-[#166fe5] active:scale-95"
-                aria-label="Continue with Facebook"
-                title="Continue with Facebook"
+                aria-label="Lanjutkan dengan Facebook"
+                title="Lanjutkan dengan Facebook"
             >
                 <svg class="size-5 fill-current" viewBox="0 0 24 24">
                     <path
@@ -215,13 +218,13 @@ defineOptions({
 
         <!-- Bottom Switch Helper -->
         <div class="pt-2 text-center text-xs text-muted-foreground sm:text-sm">
-            Already have an account?
+            Sudah punya akun?
             <TextLink
                 :href="login()"
                 :tabindex="6"
                 class="ml-1 font-semibold text-blue-600 hover:text-blue-500 dark:text-blue-400"
             >
-                Sign in
+                Masuk
             </TextLink>
         </div>
     </Form>
