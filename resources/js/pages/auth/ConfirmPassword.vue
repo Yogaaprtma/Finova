@@ -14,24 +14,24 @@ import { store } from '@/routes/password/confirm';
 
 defineOptions({
     layout: {
-        title: 'Confirm password',
+        title: 'Konfirmasi Kata Sandi',
         description:
-            'This is a secure area of the application. Please confirm your password before continuing.',
+            'Ini adalah area keamanan akun. Masukkan kata sandi Anda terlebih dahulu sebelum melanjutkan.',
     },
 });
 </script>
 
 <template>
-    <Head title="Confirm password" />
+    <Head title="Konfirmasi Kata Sandi" />
 
     <PasskeyVerify
         :routes="{
             options: confirmOptions(),
             submit: confirmStore(),
         }"
-        label="Confirm with passkey"
-        loading-label="Confirming..."
-        separator="Or confirm with password"
+        label="Konfirmasi dengan Passkey"
+        loading-label="Memverifikasi..."
+        separator="Atau konfirmasi dengan kata sandi"
     />
 
     <Form
@@ -39,31 +39,31 @@ defineOptions({
         reset-on-success
         v-slot="{ errors, processing }"
     >
-        <div class="space-y-6">
-            <div class="grid gap-2">
-                <Label htmlFor="password">Password</Label>
+        <div class="space-y-5">
+            <div class="grid gap-1.5">
+                <Label for="password" class="text-sm font-medium">
+                    Kata Sandi
+                </Label>
                 <PasswordInput
                     id="password"
                     name="password"
-                    class="mt-1 block w-full"
+                    placeholder="Masukkan kata sandi Anda"
+                    class="min-h-11 text-base sm:text-sm"
                     required
                     autocomplete="current-password"
                     autofocus
                 />
-
                 <InputError :message="errors.password" />
             </div>
 
-            <div class="flex items-center">
-                <Button
-                    class="w-full"
-                    :disabled="processing"
-                    data-test="confirm-password-button"
-                >
-                    <Spinner v-if="processing" />
-                    Confirm password
-                </Button>
-            </div>
+            <Button
+                class="min-h-11 w-full rounded-xl"
+                :disabled="processing"
+                data-test="confirm-password-button"
+            >
+                <Spinner v-if="processing" />
+                Konfirmasi Kata Sandi
+            </Button>
         </div>
     </Form>
 </template>
