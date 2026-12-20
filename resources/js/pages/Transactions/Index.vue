@@ -2,10 +2,12 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
     ArrowRightLeft,
+    Download,
     Loader2,
     Plus,
     Search as SearchIcon,
     SlidersHorizontal,
+    Upload,
     X,
 } from '@lucide/vue';
 import dayjs from 'dayjs';
@@ -55,6 +57,8 @@ const props = defineProps<{
         account_id?: string;
         start_date?: string;
         end_date?: string;
+        min_amount?: string | number;
+        max_amount?: string | number;
     };
     accounts?: { id: string; name: string }[];
     categories?: { id: string; name: string; type: string }[];
@@ -67,7 +71,20 @@ const formFilters = reactive({
     account_id: props.filters?.account_id || '',
     start_date: props.filters?.start_date || '',
     end_date: props.filters?.end_date || '',
+    min_amount:
+        props.filters?.min_amount !== undefined &&
+        props.filters?.min_amount !== null
+            ? String(props.filters.min_amount)
+            : '',
+    max_amount:
+        props.filters?.max_amount !== undefined &&
+        props.filters?.max_amount !== null
+            ? String(props.filters.max_amount)
+            : '',
 });
+
+const normalizedMinAmount = () => String(formFilters.min_amount ?? '').trim();
+const normalizedMaxAmount = () => String(formFilters.max_amount ?? '').trim();
 
 const hasSecondaryFilters = computed(() =>
     Boolean(
@@ -75,6 +92,8 @@ const hasSecondaryFilters = computed(() =>
         formFilters.account_id ||
         formFilters.start_date ||
         formFilters.end_date ||
+        normalizedMinAmount() !== '' ||
+        normalizedMaxAmount() !== '' ||
         (formFilters.type &&
             !['', 'expense', 'income', 'transfer'].includes(formFilters.type)),
     ),
@@ -96,6 +115,14 @@ const secondaryFilterCount = computed(() => {
     }
 
     if (formFilters.end_date) {
+        count += 1;
+    }
+
+    if (normalizedMinAmount() !== '') {
+        count += 1;
+    }
+
+    if (normalizedMaxAmount() !== '') {
         count += 1;
     }
 
@@ -147,6 +174,8 @@ const applyFilters = () => {
             account_id: formFilters.account_id || undefined,
             start_date: formFilters.start_date || undefined,
             end_date: formFilters.end_date || undefined,
+            min_amount: normalizedMinAmount() || undefined,
+            max_amount: normalizedMaxAmount() || undefined,
         },
         { preserveState: true, preserveScroll: true, replace: true },
     );
@@ -201,6 +230,8 @@ const resetFilters = () => {
     formFilters.account_id = '';
     formFilters.start_date = '';
     formFilters.end_date = '';
+    formFilters.min_amount = '';
+    formFilters.max_amount = '';
     applyFilters();
 };
 
@@ -211,6 +242,8 @@ const hasActiveFilters = computed(() =>
         formFilters.account_id ||
         formFilters.start_date ||
         formFilters.end_date ||
+        normalizedMinAmount() !== '' ||
+        normalizedMaxAmount() !== '' ||
         formFilters.search.trim(),
     ),
 );
@@ -288,6 +321,32 @@ const activeFilterChips = computed(() => {
             label: `Sampai: ${formatTransactionDate(formFilters.end_date)}`,
             clear: () => {
                 formFilters.end_date = '';
+                applyFilters();
+            },
+        });
+    }
+
+    if (normalizedMinAmount() !== '') {
+        const minStr = normalizedMinAmount();
+        const minNum = Number(minStr);
+        chips.push({
+            key: 'min_amount',
+            label: `Min: Rp ${Number.isFinite(minNum) ? minNum.toLocaleString('id-ID') : minStr}`,
+            clear: () => {
+                formFilters.min_amount = '';
+                applyFilters();
+            },
+        });
+    }
+
+    if (normalizedMaxAmount() !== '') {
+        const maxStr = normalizedMaxAmount();
+        const maxNum = Number(maxStr);
+        chips.push({
+            key: 'max_amount',
+            label: `Maks: Rp ${Number.isFinite(maxNum) ? maxNum.toLocaleString('id-ID') : maxStr}`,
+            clear: () => {
+                formFilters.max_amount = '';
                 applyFilters();
             },
         });
@@ -405,6 +464,46 @@ const categoryTypeIndonesian = (type: string) => {
 
     return type;
 };
+
+const exportCsvUrl = computed(() => {
+    const params = new URLSearchParams();
+
+    if (formFilters.search) {
+        params.set('search', formFilters.search);
+    }
+
+    if (formFilters.type) {
+        params.set('type', formFilters.type);
+    }
+
+    if (formFilters.category_id) {
+        params.set('category_id', formFilters.category_id);
+    }
+
+    if (formFilters.account_id) {
+        params.set('account_id', formFilters.account_id);
+    }
+
+    if (formFilters.start_date) {
+        params.set('start_date', formFilters.start_date);
+    }
+
+    if (formFilters.end_date) {
+        params.set('end_date', formFilters.end_date);
+    }
+
+    if (normalizedMinAmount() !== '') {
+        params.set('min_amount', normalizedMinAmount());
+    }
+
+    if (normalizedMaxAmount() !== '') {
+        params.set('max_amount', normalizedMaxAmount());
+    }
+
+    const qs = params.toString();
+
+    return qs ? `/transactions/export?${qs}` : '/transactions/export';
+});
 </script>
 
 <template>
@@ -427,13 +526,33 @@ const categoryTypeIndonesian = (type: string) => {
                 </p>
             </div>
 
-            <Link
-                href="/transactions/create"
-                class="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] sm:min-h-10 sm:w-auto"
+            <div
+                class="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap"
             >
-                <Plus class="size-4" aria-hidden="true" />
-                Catat Transaksi
-            </Link>
+                <Link
+                    href="/transactions/import"
+                    class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-10 sm:px-3.5"
+                >
+                    <Upload class="size-4" aria-hidden="true" />
+                    <span>Impor CSV</span>
+                </Link>
+
+                <a
+                    :href="exportCsvUrl"
+                    class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-10 sm:px-3.5"
+                >
+                    <Download class="size-4" aria-hidden="true" />
+                    <span>Ekspor CSV</span>
+                </a>
+
+                <Link
+                    href="/transactions/create"
+                    class="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] sm:min-h-10 sm:flex-initial"
+                >
+                    <Plus class="size-4" aria-hidden="true" />
+                    Catat Transaksi
+                </Link>
+            </div>
         </div>
 
         <!-- Catat Cepat AI -->
@@ -724,6 +843,50 @@ const categoryTypeIndonesian = (type: string) => {
                             type="date"
                             @change="applyFilters"
                             class="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-9 sm:text-sm"
+                        />
+                    </div>
+
+                    <!-- Min Amount -->
+                    <div>
+                        <label
+                            for="filter-min-amount"
+                            class="mb-1.5 block text-xs font-medium text-muted-foreground"
+                        >
+                            Nominal Minimum (Rp)
+                        </label>
+                        <input
+                            id="filter-min-amount"
+                            v-model="formFilters.min_amount"
+                            type="number"
+                            inputmode="numeric"
+                            min="0"
+                            step="1000"
+                            placeholder="Contoh: 50000"
+                            @change="applyFilters"
+                            @keyup.enter="applyFilters"
+                            class="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground tabular-nums placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-9 sm:text-sm"
+                        />
+                    </div>
+
+                    <!-- Max Amount -->
+                    <div>
+                        <label
+                            for="filter-max-amount"
+                            class="mb-1.5 block text-xs font-medium text-muted-foreground"
+                        >
+                            Nominal Maksimum (Rp)
+                        </label>
+                        <input
+                            id="filter-max-amount"
+                            v-model="formFilters.max_amount"
+                            type="number"
+                            inputmode="numeric"
+                            min="0"
+                            step="1000"
+                            placeholder="Contoh: 500000"
+                            @change="applyFilters"
+                            @keyup.enter="applyFilters"
+                            class="min-h-11 w-full rounded-lg border border-input bg-background px-3 text-base text-foreground tabular-nums placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-9 sm:text-sm"
                         />
                     </div>
                 </div>
