@@ -4,17 +4,21 @@ import {
     ArrowRight,
     Calendar,
     ChevronDown,
+    Download,
     Filter,
     Landmark,
     Layers,
     Loader2,
     PieChart,
     Plus,
+    Printer,
     RotateCcw,
 } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import AssetAllocationDonutChart from '@/components/AssetAllocationDonutChart.vue';
 import CategoryIcon from '@/components/CategoryIcon.vue';
+import FinancialInsightsCard from '@/components/FinancialInsightsCard.vue';
+import type { FinancialInsightItem } from '@/components/FinancialInsightsCard.vue';
 import MoneyDisplay from '@/components/MoneyDisplay.vue';
 import CashFlowChart from '@/components/ReportCharts/CashFlowChart.vue';
 import ExpenseCategoryChart from '@/components/ReportCharts/ExpenseCategoryChart.vue';
@@ -58,6 +62,7 @@ const props = defineProps<{
     activeType: ReportType;
     filters: ReportFilters;
     accounts: ReportAccountOption[];
+    insights?: FinancialInsightItem[];
     reportData:
         | IncomeExpenseReportData
         | CashFlowReportData
@@ -270,11 +275,17 @@ const handleTabKeydown = (event: KeyboardEvent, index: number) => {
 const onPeriodChange = () => {
     if (selectedPeriod.value === 'custom') {
         if (!customStart.value && activePeriodInfo.value?.start_date) {
-            customStart.value = activePeriodInfo.value.start_date;
+            customStart.value = String(activePeriodInfo.value.start_date).slice(
+                0,
+                10,
+            );
         }
 
         if (!customEnd.value && activePeriodInfo.value?.end_date) {
-            customEnd.value = activePeriodInfo.value.end_date;
+            customEnd.value = String(activePeriodInfo.value.end_date).slice(
+                0,
+                10,
+            );
         }
 
         return;
@@ -314,6 +325,37 @@ const netWorthTableStyle = {
     '--label-4': "'Utang'",
     '--label-5': "'Kekayaan Bersih'",
 };
+
+const exportCsvUrl = computed(() => {
+    const params = new URLSearchParams();
+    params.set('type', props.activeType);
+
+    if (activeTabMeta.value.supportsPeriod) {
+        if (
+            selectedPeriod.value === 'custom' &&
+            customStart.value &&
+            customEnd.value
+        ) {
+            params.set('period', 'custom');
+            params.set('start_date', customStart.value);
+            params.set('end_date', customEnd.value);
+        } else if (selectedPeriod.value !== 'custom') {
+            params.set('period', selectedPeriod.value);
+        }
+    }
+
+    if (activeTabMeta.value.supportsAccount && selectedAccount.value) {
+        params.set('account_id', selectedAccount.value);
+    }
+
+    return `/reports/export?${params.toString()}`;
+});
+
+const printReport = () => {
+    if (typeof window !== 'undefined') {
+        window.print();
+    }
+};
 </script>
 
 <template>
@@ -337,24 +379,53 @@ const netWorthTableStyle = {
             </div>
 
             <div
-                v-if="localizedPeriodCaption"
-                class="inline-flex max-w-full items-center gap-2 rounded-lg border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground"
+                class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end"
             >
-                <Calendar
-                    class="size-3.5 shrink-0 text-primary"
-                    aria-hidden="true"
-                />
-                <span class="truncate">{{ localizedPeriodCaption }}</span>
-                <Loader2
-                    v-if="isLoading"
-                    class="size-3.5 shrink-0 animate-spin text-primary"
-                    aria-hidden="true"
-                />
+                <div
+                    v-if="localizedPeriodCaption"
+                    class="inline-flex max-w-full items-center gap-2 rounded-lg border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground"
+                >
+                    <Calendar
+                        class="size-3.5 shrink-0 text-primary"
+                        aria-hidden="true"
+                    />
+                    <span class="truncate">{{ localizedPeriodCaption }}</span>
+                    <Loader2
+                        v-if="isLoading"
+                        class="size-3.5 shrink-0 animate-spin text-primary"
+                        aria-hidden="true"
+                    />
+                </div>
+
+                <div class="flex items-center gap-2 print:hidden">
+                    <a
+                        :href="exportCsvUrl"
+                        class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent sm:min-h-9"
+                    >
+                        <Download class="size-3.5" aria-hidden="true" />
+                        <span>Ekspor CSV</span>
+                    </a>
+                    <button
+                        type="button"
+                        class="inline-flex min-h-10 items-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent sm:min-h-9"
+                        @click="printReport"
+                    >
+                        <Printer class="size-3.5" aria-hidden="true" />
+                        <span>Cetak / PDF</span>
+                    </button>
+                </div>
             </div>
         </div>
 
+        <!-- Insight Bulanan Otomatis -->
+        <FinancialInsightsCard
+            v-if="insights && insights.length > 0"
+            :insights="insights"
+            class="print:hidden"
+        />
+
         <!-- Horizontal Report Tabs with Scroll Edge Fade -->
-        <div class="border-b border-border">
+        <div class="border-b border-border print:hidden">
             <div
                 role="tablist"
                 aria-label="Jenis laporan keuangan"
@@ -406,7 +477,7 @@ const netWorthTableStyle = {
             v-if="activeTabMeta.supportsPeriod || activeTabMeta.supportsAccount"
             role="search"
             aria-label="Filter laporan"
-            class="rounded-xl border bg-card p-3.5 sm:p-4"
+            class="rounded-xl border bg-card p-3.5 sm:p-4 print:hidden"
         >
             <div class="flex flex-col gap-3 lg:flex-row lg:items-end">
                 <div
