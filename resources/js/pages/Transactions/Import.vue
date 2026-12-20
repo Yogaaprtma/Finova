@@ -261,7 +261,7 @@ const commitImport = () => {
     <Head title="Impor Mutasi CSV" />
 
     <div
-        class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 p-4 md:p-6 lg:gap-6 lg:p-8"
+        class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 p-4 pb-24 md:p-6 md:pb-8 lg:gap-6 lg:p-8"
     >
         <!-- Header -->
         <div
@@ -503,7 +503,7 @@ const commitImport = () => {
                         Total Pemasukan Terpilih
                     </p>
                     <p
-                        class="mt-1 text-lg font-semibold text-emerald-600 tabular-nums dark:text-emerald-400"
+                        class="mt-1 text-base font-semibold whitespace-nowrap text-emerald-600 tabular-nums sm:text-lg dark:text-emerald-400"
                     >
                         +<MoneyDisplay
                             :amount="selectedTotals.income"
@@ -515,7 +515,9 @@ const commitImport = () => {
                     <p class="text-xs text-muted-foreground">
                         Total Pengeluaran Terpilih
                     </p>
-                    <p class="mt-1 text-lg font-semibold tabular-nums">
+                    <p
+                        class="mt-1 text-base font-semibold whitespace-nowrap tabular-nums sm:text-lg"
+                    >
                         -<MoneyDisplay
                             :amount="selectedTotals.expense"
                             disable-mask
@@ -609,29 +611,156 @@ const commitImport = () => {
                 </div>
             </div>
 
-            <!-- Responsive Preview Table -->
+            <!-- Responsive Preview List (Mobile Cards + Desktop Table) -->
             <div class="overflow-hidden rounded-xl border bg-card">
-                <div class="finova-table-wrapper" tabindex="0">
-                    <table class="finova-responsive-table">
-                        <thead>
+                <!-- Mobile Card Layout (< md) -->
+                <div class="divide-y md:hidden">
+                    <div
+                        v-for="row in filteredRows"
+                        :key="`mobile-${row.row_number}-${row.date}-${row.description}`"
+                        class="space-y-3 p-4 transition-opacity"
+                        :class="{ 'opacity-60': !row.selected }"
+                    >
+                        <!-- Row 1: Checkbox + Description + Amount -->
+                        <div class="flex items-start gap-3">
+                            <input
+                                v-model="row.selected"
+                                type="checkbox"
+                                class="finova-checkbox mt-0.5 shrink-0"
+                                :aria-label="`Pilih baris ${row.row_number}: ${row.description}`"
+                            />
+                            <div class="min-w-0 flex-1">
+                                <div
+                                    class="flex items-start justify-between gap-2"
+                                >
+                                    <p
+                                        class="text-sm leading-snug font-medium break-words text-foreground"
+                                    >
+                                        {{ row.description }}
+                                    </p>
+                                    <span
+                                        class="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums"
+                                        :class="
+                                            row.type === 'income'
+                                                ? 'text-emerald-600 dark:text-emerald-400'
+                                                : 'text-foreground'
+                                        "
+                                    >
+                                        {{ row.type === 'income' ? '+' : '-'
+                                        }}<MoneyDisplay
+                                            :amount="row.amount"
+                                            disable-mask
+                                        />
+                                    </span>
+                                </div>
+
+                                <div
+                                    class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+                                >
+                                    <span class="tabular-nums">{{
+                                        row.date
+                                    }}</span>
+                                    <span
+                                        v-if="row.is_duplicate"
+                                        class="inline-flex items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400"
+                                    >
+                                        Duplikat
+                                    </span>
+                                </div>
+
+                                <p
+                                    v-if="row.notes"
+                                    class="mt-1 text-xs break-words text-muted-foreground"
+                                >
+                                    {{ row.notes }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Row 2: Type Toggle + Category Select -->
+                        <div class="flex items-center gap-2 pl-7">
+                            <button
+                                type="button"
+                                class="inline-flex min-h-9 shrink-0 items-center rounded-lg border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors"
+                                :class="
+                                    row.type === 'income'
+                                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                                        : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400'
+                                "
+                                title="Ketuk untuk mengubah jenis transaksi"
+                                @click="toggleRowType(row)"
+                            >
+                                {{
+                                    row.type === 'income'
+                                        ? 'Pemasukan'
+                                        : 'Pengeluaran'
+                                }}
+                            </button>
+
+                            <select
+                                v-model="row.category_id"
+                                aria-label="Kategori transaksi"
+                                class="min-h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-2.5 text-xs"
+                            >
+                                <option :value="null">Tanpa kategori</option>
+                                <option
+                                    v-for="cat in categoriesForType(row.type)"
+                                    :key="cat.id"
+                                    :value="cat.id"
+                                >
+                                    {{ cat.name }}
+                                </option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div
+                        v-if="filteredRows.length === 0"
+                        class="px-4 py-8 text-center text-sm text-muted-foreground"
+                    >
+                        Tidak ada baris pada filter ini.
+                    </div>
+                </div>
+
+                <!-- Desktop Table Layout (>= md) -->
+                <div class="hidden overflow-x-auto md:block" tabindex="0">
+                    <table class="w-full border-collapse text-sm">
+                        <thead
+                            class="border-b bg-muted/40 text-xs text-muted-foreground"
+                        >
                             <tr>
-                                <th class="w-10 text-center">Pilih</th>
-                                <th class="text-left">Tanggal</th>
-                                <th class="text-left">Deskripsi</th>
-                                <th class="text-left">Jenis</th>
-                                <th class="text-left">Kategori</th>
-                                <th class="text-right">Nominal</th>
+                                <th
+                                    class="w-12 px-4 py-3 text-center font-medium"
+                                >
+                                    Pilih
+                                </th>
+                                <th class="px-4 py-3 text-left font-medium">
+                                    Tanggal
+                                </th>
+                                <th class="px-4 py-3 text-left font-medium">
+                                    Deskripsi
+                                </th>
+                                <th class="px-4 py-3 text-left font-medium">
+                                    Jenis
+                                </th>
+                                <th class="px-4 py-3 text-left font-medium">
+                                    Kategori
+                                </th>
+                                <th class="px-4 py-3 text-right font-medium">
+                                    Nominal
+                                </th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody class="divide-y">
                             <tr
                                 v-for="row in filteredRows"
                                 :key="`${row.row_number}-${row.date}-${row.description}`"
+                                class="transition-colors hover:bg-muted/20"
                                 :class="{
                                     'opacity-60': !row.selected,
                                 }"
                             >
-                                <td class="text-center">
+                                <td class="px-4 py-3 text-center">
                                     <input
                                         v-model="row.selected"
                                         type="checkbox"
@@ -639,10 +768,12 @@ const commitImport = () => {
                                         :aria-label="`Pilih baris ${row.row_number}: ${row.description}`"
                                     />
                                 </td>
-                                <td class="text-muted-foreground tabular-nums">
+                                <td
+                                    class="px-4 py-3 whitespace-nowrap text-muted-foreground tabular-nums"
+                                >
                                     {{ row.date }}
                                 </td>
-                                <td>
+                                <td class="px-4 py-3">
                                     <div class="flex items-center gap-2">
                                         <span
                                             class="max-w-[260px] truncate font-medium text-foreground"
@@ -651,7 +782,7 @@ const commitImport = () => {
                                         </span>
                                         <span
                                             v-if="row.is_duplicate"
-                                            class="inline-flex items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400"
+                                            class="inline-flex shrink-0 items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400"
                                         >
                                             Duplikat
                                         </span>
@@ -663,7 +794,7 @@ const commitImport = () => {
                                         {{ row.notes }}
                                     </p>
                                 </td>
-                                <td>
+                                <td class="px-4 py-3 whitespace-nowrap">
                                     <button
                                         type="button"
                                         class="inline-flex items-center rounded-md border px-2 py-1 text-xs font-medium transition-colors"
@@ -682,7 +813,7 @@ const commitImport = () => {
                                         }}
                                     </button>
                                 </td>
-                                <td>
+                                <td class="px-4 py-3">
                                     <select
                                         v-model="row.category_id"
                                         aria-label="Kategori transaksi"
@@ -703,7 +834,7 @@ const commitImport = () => {
                                     </select>
                                 </td>
                                 <td
-                                    class="text-right font-semibold tabular-nums"
+                                    class="px-4 py-3 text-right font-semibold whitespace-nowrap tabular-nums"
                                     :class="
                                         row.type === 'income'
                                             ? 'text-emerald-600 dark:text-emerald-400'
@@ -717,19 +848,29 @@ const commitImport = () => {
                                     />
                                 </td>
                             </tr>
+                            <tr v-if="filteredRows.length === 0">
+                                <td
+                                    colspan="6"
+                                    class="px-4 py-8 text-center text-sm text-muted-foreground"
+                                >
+                                    Tidak ada baris pada filter ini.
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
 
                 <!-- Sticky Action Footer -->
                 <div
-                    class="flex flex-col-reverse gap-3 border-t bg-muted/20 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                    class="flex flex-col-reverse gap-3 border-t bg-muted/20 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
                 >
                     <p class="text-xs text-muted-foreground">
                         Klik label <strong>Pemasukan / Pengeluaran</strong> jika
                         ingin menukar jenis transaksi sebelum disimpan.
                     </p>
-                    <div class="flex items-center justify-end gap-2">
+                    <div
+                        class="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end"
+                    >
                         <button
                             type="button"
                             class="inline-flex min-h-11 items-center justify-center rounded-lg border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-accent sm:min-h-10"
@@ -744,7 +885,7 @@ const commitImport = () => {
                                 selectedRows.length === 0 ||
                                 !selectedAccountId
                             "
-                            class="finova-pressable inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 sm:min-h-10"
+                            class="finova-pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/90 disabled:opacity-50 sm:min-h-10 sm:px-5"
                             @click="commitImport"
                         >
                             <Loader2
