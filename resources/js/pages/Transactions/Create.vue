@@ -35,6 +35,8 @@ const props = defineProps<{
     transactionTypes?: string[];
     defaultAccountId?: string;
     type?: string;
+    prefillAmount?: number | null;
+    prefillDescription?: string | null;
 }>();
 
 const initialType = ['expense', 'income', 'transfer'].includes(props.type || '')
@@ -50,9 +52,9 @@ const defaultDestId =
 
 const form = useForm({
     type: initialType,
-    amount: null as number | null,
+    amount: (props.prefillAmount ?? null) as number | null,
     date: dayjs().format('YYYY-MM-DD'),
-    description: '',
+    description: props.prefillDescription || '',
     category_id: '',
     account_id: defaultSourceId,
     source_account_id: defaultSourceId,
