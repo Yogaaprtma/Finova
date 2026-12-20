@@ -382,12 +382,13 @@ const copyReminder = async (item: ReceivableItem) => {
                             </span>
                         </div>
                         <progress
-                            class="finova-progress"
-                            :class="
-                                item.status === 'paid'
-                                    ? 'text-emerald-500'
-                                    : 'text-primary'
-                            "
+                            class="finova-progress block h-2 w-full"
+                            :style="{
+                                '--progress-fill':
+                                    item.status === 'paid'
+                                        ? '#10b981'
+                                        : 'var(--primary)',
+                            }"
                             :value="item.paid_amount"
                             :max="item.total_amount"
                             :aria-label="`Progres pembayaran ${item.debtor_name}`"
