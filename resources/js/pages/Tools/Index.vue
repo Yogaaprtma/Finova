@@ -522,6 +522,23 @@ const isIncomeObligatory = computed(
 const zakatIncomeMonthly = computed(() =>
     isIncomeObligatory.value ? Math.round(totalMonthlyIncome.value * 0.025) : 0,
 );
+const createZakatTransactionUrl = computed(() => {
+    const isMaal = zakatMode.value === 'maal';
+    const amount = isMaal ? zakatMaalAmount.value : zakatIncomeMonthly.value;
+    const description = isMaal
+        ? 'Penyaluran Zakat Maal'
+        : 'Penyaluran Zakat Penghasilan';
+    const params = new URLSearchParams({
+        type: 'expense',
+        description,
+    });
+
+    if (amount > 0) {
+        params.set('amount', String(amount));
+    }
+
+    return `/transactions/create?${params.toString()}`;
+});
 </script>
 
 <template>
@@ -646,14 +663,16 @@ const zakatIncomeMonthly = computed(() =>
                                 class="flex flex-1 items-center gap-3 sm:max-w-xs"
                             >
                                 <progress
-                                    class="finova-progress flex-1"
-                                    :class="
-                                        pillar.score / pillar.max >= 0.7
-                                            ? 'text-emerald-500'
-                                            : pillar.score / pillar.max >= 0.45
-                                              ? 'text-amber-500'
-                                              : 'text-rose-500'
-                                    "
+                                    class="finova-progress block h-2 flex-1"
+                                    :style="{
+                                        '--progress-fill':
+                                            pillar.score / pillar.max >= 0.7
+                                                ? '#10b981'
+                                                : pillar.score / pillar.max >=
+                                                    0.45
+                                                  ? '#f59e0b'
+                                                  : '#ef4444',
+                                    }"
                                     :value="pillar.score"
                                     :max="pillar.max"
                                     :aria-label="`Skor ${pillar.label}`"
@@ -1179,12 +1198,13 @@ const zakatIncomeMonthly = computed(() =>
                     </div>
 
                     <progress
-                        class="finova-progress"
-                        :class="
-                            emergencyProgressPct >= 100
-                                ? 'text-emerald-500'
-                                : 'text-primary'
-                        "
+                        class="finova-progress block h-2 w-full"
+                        :style="{
+                            '--progress-fill':
+                                emergencyProgressPct >= 100
+                                    ? '#10b981'
+                                    : 'var(--primary)',
+                        }"
                         :value="emergencyProgressPct"
                         max="100"
                         aria-label="Progres kecukupan dana darurat"
@@ -1729,8 +1749,8 @@ const zakatIncomeMonthly = computed(() =>
                     </div>
 
                     <Link
-                        href="/transactions/create?type=expense"
-                        class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent sm:min-h-10"
+                        :href="createZakatTransactionUrl"
+                        class="finova-pressable inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent sm:min-h-10"
                     >
                         Catat Penyaluran Zakat di Transaksi
                         <ArrowRight class="size-4" aria-hidden="true" />
