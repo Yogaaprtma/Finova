@@ -72,9 +72,7 @@ const submit = () => {
         ...data,
         current_balance: data.current_balance ?? 0,
         credit_limit: isCreditCard.value ? data.credit_limit : null,
-        interest_rate: isCreditCard.value
-            ? null
-            : parseOptionalNumber(data.interest_rate),
+        interest_rate: parseOptionalNumber(data.interest_rate),
         remaining_terms: isCreditCard.value
             ? null
             : parseOptionalNumber(data.remaining_terms),
@@ -330,6 +328,32 @@ const submit = () => {
                         </p>
                     </div>
 
+                    <div>
+                        <label
+                            for="edit-liability-interest-rate"
+                            class="mb-1.5 block text-sm font-medium text-foreground"
+                        >
+                            Suku Bunga (% per Tahun)
+                        </label>
+                        <input
+                            id="edit-liability-interest-rate"
+                            v-model="form.interest_rate"
+                            type="number"
+                            inputmode="decimal"
+                            step="0.01"
+                            min="0"
+                            max="100"
+                            :placeholder="isCreditCard ? 'cth. 21' : 'cth. 12.5'"
+                            class="min-h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base text-foreground tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-10 sm:text-sm"
+                        />
+                        <p
+                            v-if="form.errors.interest_rate"
+                            class="mt-1.5 text-xs text-destructive"
+                        >
+                            {{ form.errors.interest_rate }}
+                        </p>
+                    </div>
+
                     <template v-if="!isCreditCard">
                         <div>
                             <label
@@ -351,31 +375,6 @@ const submit = () => {
                                 class="mt-1.5 text-xs text-destructive"
                             >
                                 {{ form.errors.remaining_terms }}
-                            </p>
-                        </div>
-
-                        <div>
-                            <label
-                                for="edit-liability-interest-rate"
-                                class="mb-1.5 block text-sm font-medium text-foreground"
-                            >
-                                Suku Bunga (% per Tahun)
-                            </label>
-                            <input
-                                id="edit-liability-interest-rate"
-                                v-model="form.interest_rate"
-                                type="number"
-                                inputmode="decimal"
-                                step="0.01"
-                                min="0"
-                                max="100"
-                                class="min-h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base text-foreground tabular-nums focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-10 sm:text-sm"
-                            />
-                            <p
-                                v-if="form.errors.interest_rate"
-                                class="mt-1.5 text-xs text-destructive"
-                            >
-                                {{ form.errors.interest_rate }}
                             </p>
                         </div>
 
