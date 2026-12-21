@@ -261,13 +261,16 @@ const transactions = computed(() => props.liability.transactions ?? []);
                         <template v-if="liability.due_date_day">
                             · Jatuh tempo tgl {{ liability.due_date_day }}
                         </template>
+                        <template v-if="liability.interest_rate">
+                            · Bunga {{ Number(liability.interest_rate) }}%/thn
+                        </template>
                     </p>
                 </div>
             </div>
 
             <!-- Action Buttons -->
             <div
-                class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center lg:justify-end"
+                class="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:items-center lg:flex-nowrap lg:justify-end"
             >
                 <button
                     type="button"
