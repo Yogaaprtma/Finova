@@ -135,9 +135,7 @@ const submit = () => {
             initial_balance: initial,
             current_balance: current,
             credit_limit: isCreditCard.value ? data.credit_limit : null,
-            interest_rate: isCreditCard.value
-                ? null
-                : parseOptionalNumber(data.interest_rate),
+            interest_rate: parseOptionalNumber(data.interest_rate),
             remaining_terms: isCreditCard.value
                 ? null
                 : parseOptionalNumber(data.remaining_terms),
@@ -488,6 +486,39 @@ const submit = () => {
                         </p>
                     </div>
 
+                    <!-- Interest Rate (All Types, including Credit Card) -->
+                    <div>
+                        <label
+                            for="liability-interest-rate"
+                            class="mb-1.5 flex items-center justify-between text-sm font-medium text-foreground"
+                        >
+                            <span>Suku Bunga (% per Tahun)</span>
+                            <span
+                                class="text-xs font-normal text-muted-foreground"
+                            >
+                                Opsional
+                            </span>
+                        </label>
+                        <input
+                            id="liability-interest-rate"
+                            v-model="form.interest_rate"
+                            type="number"
+                            inputmode="decimal"
+                            step="0.01"
+                            min="0"
+                            max="100"
+                            :placeholder="isCreditCard ? 'cth. 21' : 'cth. 12.5'"
+                            :aria-invalid="Boolean(form.errors.interest_rate)"
+                            class="min-h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base text-foreground tabular-nums placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-10 sm:text-sm"
+                        />
+                        <p
+                            v-if="form.errors.interest_rate"
+                            class="mt-1.5 text-xs text-destructive"
+                        >
+                            {{ form.errors.interest_rate }}
+                        </p>
+                    </div>
+
                     <!-- Non-Credit-Card Fields -->
                     <template v-if="!isCreditCard">
                         <div>
@@ -519,40 +550,6 @@ const submit = () => {
                                 class="mt-1.5 text-xs text-destructive"
                             >
                                 {{ form.errors.remaining_terms }}
-                            </p>
-                        </div>
-
-                        <div>
-                            <label
-                                for="liability-interest-rate"
-                                class="mb-1.5 flex items-center justify-between text-sm font-medium text-foreground"
-                            >
-                                <span>Suku Bunga (% per Tahun)</span>
-                                <span
-                                    class="text-xs font-normal text-muted-foreground"
-                                >
-                                    Opsional
-                                </span>
-                            </label>
-                            <input
-                                id="liability-interest-rate"
-                                v-model="form.interest_rate"
-                                type="number"
-                                inputmode="decimal"
-                                step="0.01"
-                                min="0"
-                                max="100"
-                                placeholder="cth. 12.5"
-                                :aria-invalid="
-                                    Boolean(form.errors.interest_rate)
-                                "
-                                class="min-h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base text-foreground tabular-nums placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:min-h-10 sm:text-sm"
-                            />
-                            <p
-                                v-if="form.errors.interest_rate"
-                                class="mt-1.5 text-xs text-destructive"
-                            >
-                                {{ form.errors.interest_rate }}
                             </p>
                         </div>
 
