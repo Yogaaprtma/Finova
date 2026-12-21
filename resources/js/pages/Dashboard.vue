@@ -15,7 +15,15 @@ import AssetAllocationDonutChart from '@/components/AssetAllocationDonutChart.vu
 import CashFlowBarChart from '@/components/CashFlowBarChart.vue';
 import CategoryIcon from '@/components/CategoryIcon.vue';
 import BudgetSummaryCard from '@/components/Dashboard/BudgetSummaryCard.vue';
+import GoalsSummaryCard from '@/components/Dashboard/GoalsSummaryCard.vue';
+import HealthScoreCard from '@/components/Dashboard/HealthScoreCard.vue';
+import type { DashboardHealthScore } from '@/components/Dashboard/HealthScoreCard.vue';
+import OnboardingChecklistCard from '@/components/Dashboard/OnboardingChecklistCard.vue';
+import type { OnboardingState } from '@/components/Dashboard/OnboardingChecklistCard.vue';
+import FinancialInsightsCard from '@/components/FinancialInsightsCard.vue';
+import type { FinancialInsightItem } from '@/components/FinancialInsightsCard.vue';
 import MoneyDisplay from '@/components/MoneyDisplay.vue';
+import type { SavingsGoalItem, SavingsGoalSummary } from '@/lib/goals';
 
 defineOptions({
     layout: {
@@ -66,6 +74,13 @@ const props = defineProps<{
         total: number;
     };
     budgetSummary?: any;
+    insights?: FinancialInsightItem[];
+    goalsSummary?: {
+        summary: SavingsGoalSummary;
+        goals: SavingsGoalItem[];
+    };
+    healthScore?: DashboardHealthScore;
+    onboarding?: OnboardingState;
     recentTransactions?: any;
     accounts?: Array<{ id: string; name: string; type?: string }>;
     categories?: Array<{
@@ -253,6 +268,9 @@ const periodTabClass = (active: boolean) => [
                 </Link>
             </div>
         </header>
+
+        <!-- Panduan User Baru (inline & dismissible) -->
+        <OnboardingChecklistCard v-if="onboarding" :onboarding="onboarding" />
 
         <!-- Row 1: Hero Bento (Net Worth Light/Adaptive Card + Quick Input) -->
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -654,5 +672,17 @@ const periodTabClass = (active: boolean) => [
                 </div>
             </section>
         </div>
+        <!-- Skor Kesehatan, Insight Bulanan & Ringkasan Target Tabungan -->
+        <HealthScoreCard v-if="healthScore" :health-score="healthScore" />
+
+        <FinancialInsightsCard
+            v-if="insights && insights.length > 0"
+            :insights="insights"
+        />
+
+        <GoalsSummaryCard
+            v-if="goalsSummary && goalsSummary.goals.length > 0"
+            :goals-summary="goalsSummary"
+        />
     </div>
 </template>
