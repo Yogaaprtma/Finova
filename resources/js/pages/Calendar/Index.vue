@@ -194,7 +194,7 @@ const goToCurrentMonth = () => {
 
 const eventBadgeStyle = (event: CalendarEvent) => {
     if (event.kind === 'transaction') {
-        if (event.subtype === 'income') {
+        if (event.subtype === 'income' || event.subtype === 'asset_sale') {
             return {
                 bg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
                 amountClass: 'text-emerald-600 dark:text-emerald-400',
@@ -203,12 +203,21 @@ const eventBadgeStyle = (event: CalendarEvent) => {
             };
         }
 
-        if (event.subtype === 'transfer') {
+        if (event.subtype === 'transfer' || event.subtype === 'adjustment') {
             return {
                 bg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
                 amountClass: 'text-foreground',
                 prefix: '',
                 icon: ArrowRightLeft,
+            };
+        }
+
+        if (event.subtype === 'liability_increase') {
+            return {
+                bg: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
+                amountClass: 'text-foreground',
+                prefix: '',
+                icon: CreditCard,
             };
         }
 
@@ -359,7 +368,7 @@ const eventBadgeStyle = (event: CalendarEvent) => {
         </section>
 
         <!-- Split Calendar Grid + Day Inspector -->
-        <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
             <!-- Calendar Grid -->
             <section
                 aria-label="Grid tanggal bulanan"
