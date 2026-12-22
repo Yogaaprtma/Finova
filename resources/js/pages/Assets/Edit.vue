@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Eye, Loader2, Save } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import MoneyDisplay from '@/components/MoneyDisplay.vue';
 import MoneyInput from '@/components/MoneyInput.vue';
 import {
     ASSET_CURRENCIES,
-    formatAssetQuantity,
+    formatStockShares,
     getAssetTintStyle,
     getAssetTypeMeta,
 } from '@/lib/assets';
@@ -26,26 +26,118 @@ defineOptions({
 
 const typeMeta = computed(() => getAssetTypeMeta(props.asset.type));
 
-const isManualAsset = computed(
-    () =>
-        props.asset.manual_value !== null &&
-        props.asset.manual_value !== undefined,
-);
+const isManualAsset = computed(() => typeMeta.value.isManualDefault);
+const isStock = computed(() => props.asset.type === 'stock');
+const stockMultiplier = computed(() => (isStock.value ? 100 : 1));
+
+const quantityStep = computed(() => {
+    if (isStock.value) {
+        return '1';
+    }
+
+    const p = typeMeta.value.precision;
+
+    return p > 0 ? (1 / Math.pow(10, Math.min(p, 8))).toString() : 'any';
+});
+
+const initialQty = Number(props.asset.quantity ?? 0);
+const initialAvg = Number(props.asset.avg_purchase_price ?? 0);
+const initialCurr = Number(props.asset.current_price ?? 0);
 
 const form = useForm({
     name: props.asset.name || '',
     platform: props.asset.platform || '',
     ticker: props.asset.ticker || '',
     currency: props.asset.currency || 'IDR',
+    quantity: Number.isFinite(initialQty) ? initialQty : 0,
+    avg_purchase_price: Number.isFinite(initialAvg) ? initialAvg : 0,
+    current_price: Number.isFinite(initialCurr) ? initialCurr : 0,
     manual_value: props.asset.manual_value ?? 0,
     is_active: Boolean(props.asset.is_active),
     notes: props.asset.notes || '',
 });
 
+const totalInvestedField = ref(
+    Math.round(
+        (Number.isFinite(initialQty) ? initialQty : 0) *
+            (props.asset.type === 'stock' ? 100 : 1) *
+            (Number.isFinite(initialAvg) ? initialAvg : 0),
+    ),
+);
+
+const numericQuantity = computed(() => {
+    const parsed = Number(form.quantity);
+
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+});
+
+const handleQuantityChange = () => {
+    totalInvestedField.value = Math.round(
+        numericQuantity.value *
+            stockMultiplier.value *
+            (form.avg_purchase_price || 0),
+    );
+};
+
+const handleAvgPriceChange = (val: number | null) => {
+    const safeVal = val ?? 0;
+
+    form.avg_purchase_price = safeVal;
+    totalInvestedField.value = Math.round(
+        numericQuantity.value * stockMultiplier.value * safeVal,
+    );
+};
+
+const handleTotalInvestedChange = (val: number | null) => {
+    const safeVal = val ?? 0;
+
+    totalInvestedField.value = safeVal;
+    const units = numericQuantity.value * stockMultiplier.value;
+
+    if (units > 0) {
+        form.avg_purchase_price =
+            Math.round((safeVal / units) * 100000000) / 100000000;
+    }
+};
+
+const previewMarketValue = computed(() => {
+    if (isManualAsset.value) {
+        return form.manual_value || 0;
+    }
+
+    return Math.round(
+        numericQuantity.value *
+            stockMultiplier.value *
+            (form.current_price || 0),
+    );
+});
+
+const previewCostBasis = computed(() => {
+    if (isManualAsset.value) {
+        return form.avg_purchase_price > 0
+            ? form.avg_purchase_price
+            : form.manual_value || 0;
+    }
+
+    return Math.round(
+        numericQuantity.value *
+            stockMultiplier.value *
+            (form.avg_purchase_price || 0),
+    );
+});
+
+const previewPnl = computed(
+    () => previewMarketValue.value - previewCostBasis.value,
+);
+
 const submit = () => {
     form.transform((data) => ({
         ...data,
         ticker: data.ticker ? data.ticker.trim().toUpperCase() : '',
+        quantity: isManualAsset.value ? 1 : Number(data.quantity || 0),
+        avg_purchase_price: data.avg_purchase_price || 0,
+        current_price: isManualAsset.value ? 0 : data.current_price || 0,
+        manual_value: isManualAsset.value ? data.manual_value || 0 : null,
     })).put(`/assets/${props.asset.id}`);
 };
 </script>
@@ -265,63 +357,237 @@ const submit = () => {
             </div>
 
             <!-- Section 2: Valuasi -->
-            <div class="space-y-4 p-5 sm:p-6">
-                <div v-if="isManualAsset">
-                    <label
-                        for="edit-asset-manual-value"
-                        class="mb-1.5 block text-sm font-medium text-foreground"
-                    >
-                        Nilai Taksiran Saat Ini
-                        <span class="text-destructive">*</span>
-                    </label>
-                    <MoneyInput
-                        id="edit-asset-manual-value"
-                        v-model="form.manual_value"
-                        :currency="form.currency"
-                        required
-                    />
-                    <p class="mt-1.5 text-xs text-muted-foreground">
-                        Perbarui estimasi nilai aset fisik sesuai harga pasar
-                        atau appraisal terkini.
-                    </p>
-                    <p
-                        v-if="form.errors.manual_value"
-                        class="mt-1.5 text-xs text-destructive"
-                    >
-                        {{ form.errors.manual_value }}
-                    </p>
-                </div>
-
+            <div class="space-y-5 p-5 sm:p-6">
                 <div
-                    v-else
-                    class="flex flex-col justify-between gap-3 rounded-xl border bg-background p-4 sm:flex-row sm:items-center"
+                    v-if="isManualAsset"
+                    class="grid grid-cols-1 gap-4 sm:grid-cols-2"
                 >
                     <div>
-                        <p class="text-sm font-medium text-foreground">
-                            Nilai Pasar Saat Ini
+                        <label
+                            for="edit-asset-manual-value"
+                            class="mb-1.5 block text-sm font-medium text-foreground"
+                        >
+                            Nilai Taksiran Saat Ini
+                            <span class="text-destructive">*</span>
+                        </label>
+                        <MoneyInput
+                            id="edit-asset-manual-value"
+                            v-model="form.manual_value"
+                            :currency="form.currency"
+                            required
+                        />
+                        <p class="mt-1.5 text-xs text-muted-foreground">
+                            Perbarui estimasi nilai aset fisik sesuai harga
+                            pasar atau appraisal terkini.
                         </p>
-                        <p class="mt-0.5 text-xs text-muted-foreground">
-                            Kepemilikan
-                            <span class="font-medium text-foreground">
-                                {{
-                                    formatAssetQuantity(
-                                        asset.quantity,
-                                        asset.type,
-                                    )
-                                }}
-                            </span>
-                            · Kelola beli, jual, dan pembaruan harga dari
-                            halaman detail aset.
+                        <p
+                            v-if="form.errors.manual_value"
+                            class="mt-1.5 text-xs text-destructive"
+                        >
+                            {{ form.errors.manual_value }}
                         </p>
                     </div>
-                    <div class="text-left sm:text-right">
-                        <MoneyDisplay
-                            :amount="asset.current_value"
-                            :currency="asset.currency"
-                            class="text-lg font-semibold tracking-tight tabular-nums"
+
+                    <div>
+                        <label
+                            for="edit-asset-manual-cost"
+                            class="mb-1.5 flex items-center justify-between text-sm font-medium text-foreground"
+                        >
+                            <span>Harga Beli / Modal Awal</span>
+                            <span
+                                class="text-xs font-normal text-muted-foreground"
+                            >
+                                Opsional
+                            </span>
+                        </label>
+                        <MoneyInput
+                            id="edit-asset-manual-cost"
+                            v-model="form.avg_purchase_price"
+                            :currency="form.currency"
+                            placeholder="0"
                         />
+                        <p
+                            v-if="form.errors.avg_purchase_price"
+                            class="mt-1.5 text-xs text-destructive"
+                        >
+                            {{ form.errors.avg_purchase_price }}
+                        </p>
                     </div>
                 </div>
+
+                <template v-else>
+                    <div>
+                        <h2 class="text-sm font-semibold text-foreground">
+                            Kepemilikan &amp; Valuasi
+                        </h2>
+                        <p class="mt-0.5 text-xs text-muted-foreground">
+                            Sesuaikan jumlah, harga beli rata-rata, atau harga
+                            pasar terkini bila ada koreksi pencatatan.
+                        </p>
+                    </div>
+
+                    <div>
+                        <label
+                            for="edit-asset-quantity"
+                            class="mb-1.5 block text-sm font-medium text-foreground"
+                        >
+                            Jumlah Kepemilikan ({{ typeMeta.unitLabel }})
+                        </label>
+                        <input
+                            id="edit-asset-quantity"
+                            v-model="form.quantity"
+                            type="number"
+                            inputmode="decimal"
+                            :step="quantityStep"
+                            min="0"
+                            placeholder="0"
+                            @input="handleQuantityChange"
+                            class="h-11 w-full rounded-lg border border-input bg-background px-3.5 text-base text-foreground tabular-nums placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none sm:h-10 sm:text-sm"
+                        />
+                        <p
+                            v-if="isStock && numericQuantity > 0"
+                            class="mt-1.5 text-xs text-muted-foreground tabular-nums"
+                        >
+                            Setara dengan
+                            <strong class="font-medium text-foreground">
+                                {{ formatStockShares(numericQuantity) }}
+                            </strong>
+                            (1 lot = 100 lembar).
+                        </p>
+                        <p
+                            v-if="form.errors.quantity"
+                            class="mt-1.5 text-xs text-destructive"
+                        >
+                            {{ form.errors.quantity }}
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label
+                                for="edit-asset-avg-price"
+                                class="mb-1.5 block text-sm font-medium text-foreground"
+                            >
+                                Harga Beli Rata-rata ({{
+                                    typeMeta.priceUnitHint
+                                }})
+                            </label>
+                            <MoneyInput
+                                id="edit-asset-avg-price"
+                                :model-value="form.avg_purchase_price"
+                                :currency="form.currency"
+                                allow-decimal
+                                :max-decimals="4"
+                                placeholder="0"
+                                @update:model-value="handleAvgPriceChange"
+                            />
+                            <p
+                                v-if="form.errors.avg_purchase_price"
+                                class="mt-1.5 text-xs text-destructive"
+                            >
+                                {{ form.errors.avg_purchase_price }}
+                            </p>
+                        </div>
+
+                        <div>
+                            <label
+                                for="edit-asset-total-invested"
+                                class="mb-1.5 block text-sm font-medium text-foreground"
+                            >
+                                Total Modal Diinvestasikan
+                            </label>
+                            <MoneyInput
+                                id="edit-asset-total-invested"
+                                :model-value="totalInvestedField"
+                                :currency="form.currency"
+                                placeholder="0"
+                                @update:model-value="handleTotalInvestedChange"
+                            />
+                            <p class="mt-1.5 text-xs text-muted-foreground">
+                                Isi salah satu — kolom pasangannya terhitung
+                                otomatis.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label
+                            for="edit-asset-current-price"
+                            class="mb-1.5 block text-sm font-medium text-foreground"
+                        >
+                            Harga Pasar Saat Ini ({{ typeMeta.priceUnitHint }})
+                        </label>
+                        <MoneyInput
+                            id="edit-asset-current-price"
+                            v-model="form.current_price"
+                            :currency="form.currency"
+                            allow-decimal
+                            :max-decimals="4"
+                            placeholder="0"
+                        />
+                        <p
+                            v-if="form.errors.current_price"
+                            class="mt-1.5 text-xs text-destructive"
+                        >
+                            {{ form.errors.current_price }}
+                        </p>
+                    </div>
+
+                    <!-- Live Calculation Preview Strip -->
+                    <div
+                        class="@container overflow-hidden rounded-xl border bg-border"
+                    >
+                        <div class="grid grid-cols-1 gap-px @md:grid-cols-3">
+                            <div class="bg-background px-4 py-3">
+                                <p class="text-xs text-muted-foreground">
+                                    Estimasi Nilai Pasar
+                                </p>
+                                <p
+                                    class="mt-0.5 text-sm font-semibold tabular-nums"
+                                >
+                                    <MoneyDisplay
+                                        :amount="previewMarketValue"
+                                        :currency="form.currency"
+                                    />
+                                </p>
+                            </div>
+                            <div class="bg-background px-4 py-3">
+                                <p class="text-xs text-muted-foreground">
+                                    Total Modal
+                                </p>
+                                <p
+                                    class="mt-0.5 text-sm font-semibold tabular-nums"
+                                >
+                                    <MoneyDisplay
+                                        :amount="previewCostBasis"
+                                        :currency="form.currency"
+                                    />
+                                </p>
+                            </div>
+                            <div class="bg-background px-4 py-3">
+                                <p class="text-xs text-muted-foreground">
+                                    Estimasi Selisih
+                                </p>
+                                <p
+                                    class="mt-0.5 text-sm font-semibold tabular-nums"
+                                    :class="
+                                        previewPnl > 0
+                                            ? 'text-emerald-600 dark:text-emerald-400'
+                                            : previewPnl < 0
+                                              ? 'text-rose-600 dark:text-rose-400'
+                                              : 'text-foreground'
+                                    "
+                                >
+                                    <MoneyDisplay
+                                        :amount="previewPnl"
+                                        :currency="form.currency"
+                                        show-sign
+                                    />
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </template>
             </div>
 
             <!-- Section 3: Catatan & Status Aktif -->
