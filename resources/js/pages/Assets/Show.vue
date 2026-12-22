@@ -54,14 +54,35 @@ defineOptions({
 
 const typeMeta = computed(() => getAssetTypeMeta(props.asset.type));
 
-const isManualAsset = computed(
-    () =>
-        props.asset.manual_value !== null &&
-        props.asset.manual_value !== undefined,
-);
+const isManualAsset = computed(() => typeMeta.value.isManualDefault);
 
 const isStock = computed(() => props.asset.type === 'stock');
 const stockMultiplier = computed(() => (isStock.value ? 100 : 1));
+const canAutoSyncPrice = computed(
+    () =>
+        !isManualAsset.value &&
+        (props.asset.type === 'crypto' || props.asset.type === 'stock') &&
+        Boolean(props.asset.ticker?.trim()),
+);
+const isSyncingPrice = ref(false);
+
+const syncAssetPrice = () => {
+    if (isSyncingPrice.value) {
+        return;
+    }
+
+    isSyncingPrice.value = true;
+    router.post(
+        `/assets/${props.asset.id}/sync-price`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                isSyncingPrice.value = false;
+            },
+        },
+    );
+};
 
 const formatPnlPercent = (pct: number) => {
     const abs = Math.abs(pct || 0).toLocaleString('id-ID', {
@@ -315,6 +336,22 @@ const transactions = computed<any[]>(() => props.asset.transactions ?? []);
             >
                 <template v-if="!isManualAsset">
                     <button
+                        v-if="canAutoSyncPrice"
+                        type="button"
+                        :disabled="isSyncingPrice"
+                        title="Tarik harga pasar terbaru otomatis"
+                        @click="syncAssetPrice"
+                        class="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3.5 text-sm font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:h-9"
+                    >
+                        <RefreshCw
+                            class="size-4"
+                            :class="{ 'animate-spin': isSyncingPrice }"
+                            aria-hidden="true"
+                        />
+                        {{ isSyncingPrice ? 'Menyinkron...' : 'Sync Otomatis' }}
+                    </button>
+
+                    <button
                         type="button"
                         @click="openPriceModal"
                         class="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:h-9"
@@ -466,6 +503,9 @@ const transactions = computed<any[]>(() => props.asset.transactions ?? []);
                             <MoneyDisplay
                                 :amount="asset.avg_purchase_price"
                                 :currency="asset.currency"
+                                :maximum-fraction-digits="
+                                    asset.type === 'crypto' ? 4 : 2
+                                "
                             />
                         </p>
                         <p class="mt-0.5 text-xs text-muted-foreground">
@@ -483,6 +523,9 @@ const transactions = computed<any[]>(() => props.asset.transactions ?? []);
                             <MoneyDisplay
                                 :amount="asset.current_price"
                                 :currency="asset.currency"
+                                :maximum-fraction-digits="
+                                    asset.type === 'crypto' ? 4 : 2
+                                "
                             />
                         </p>
                         <p class="mt-0.5 text-xs text-muted-foreground">
@@ -748,6 +791,8 @@ const transactions = computed<any[]>(() => props.asset.transactions ?? []);
                             id="update-price-input"
                             v-model="priceForm.current_price"
                             :currency="asset.currency"
+                            allow-decimal
+                            :max-decimals="4"
                             required
                         />
                         <p
@@ -918,6 +963,8 @@ const transactions = computed<any[]>(() => props.asset.transactions ?? []);
                                 id="buy-price"
                                 v-model="buyForm.price_per_unit"
                                 :currency="asset.currency"
+                                allow-decimal
+                                :max-decimals="4"
                                 required
                             />
                             <p
@@ -1180,6 +1227,8 @@ const transactions = computed<any[]>(() => props.asset.transactions ?? []);
                                 id="sell-price"
                                 v-model="sellForm.price_per_unit"
                                 :currency="asset.currency"
+                                allow-decimal
+                                :max-decimals="4"
                                 required
                             />
                             <p
