@@ -1,26 +1,41 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
-    PiggyBank,
-    PlusCircle,
     AlertTriangle,
-    CheckCircle2,
+    ArrowRight,
     Calendar,
-    ChevronRight,
+    CheckCircle2,
+    Loader2,
+    Pencil,
+    PiggyBank,
+    Plus,
     Trash2,
-    Edit,
 } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import CategoryIcon from '@/components/CategoryIcon.vue';
-import EmptyState from '@/components/EmptyState.vue';
 import MoneyDisplay from '@/components/MoneyDisplay.vue';
-import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
+    getBudgetPeriodMeta,
+    getBudgetStatusMeta,
+    getCategoryTintStyle,
+    getDailySafeSpend,
+    pickPrimaryBudgetIndex,
+} from '@/lib/budgets';
+import type { BudgetProgress } from '@/lib/budgets';
 
 defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'Budgets',
+                title: 'Anggaran',
                 href: '/budgets',
             },
         ],
@@ -28,441 +43,834 @@ defineOptions({
 });
 
 const props = defineProps<{
-    budgets: Array<{
-        id: string;
-        name: string;
-        period_start: string;
-        period_end: string;
-        total_budget: number;
-        total_spent: number;
-        total_remaining: number;
-        total_over_budget: number;
-        percentage: number;
-        status: 'normal' | 'warning' | 'danger';
-        over_budget_count: number;
-        items: Array<{
-            id: string;
-            category_id: string;
-            category: {
-                id: string;
-                name: string;
-                icon?: string;
-                color?: string;
-            } | null;
-            limit: number;
-            spent: number;
-            remaining: number;
-            over_budget: number;
-            percentage: number;
-            status: 'normal' | 'warning' | 'danger';
-        }>;
-    }>;
+    budgets: BudgetProgress[];
 }>();
 
-const activeBudget = computed(() => props.budgets[0] || null);
-const previousBudgets = computed(() => props.budgets.slice(1));
+const primaryIndex = computed(() =>
+    pickPrimaryBudgetIndex(props.budgets ?? []),
+);
 
-const getProgressColor = (status: 'normal' | 'warning' | 'danger') => {
-    switch (status) {
-        case 'danger':
-            return 'bg-rose-500';
-        case 'warning':
-            return 'bg-amber-500';
-        default:
-            return 'bg-emerald-500';
+const primaryBudget = computed(() =>
+    primaryIndex.value >= 0 ? props.budgets[primaryIndex.value] : null,
+);
+
+const otherBudgets = computed(() => {
+    if (!props.budgets?.length) {
+        return [];
     }
+
+    return props.budgets.filter((_, idx) => idx !== primaryIndex.value);
+});
+
+const primaryPeriod = computed(() =>
+    primaryBudget.value
+        ? getBudgetPeriodMeta(
+              primaryBudget.value.period_start,
+              primaryBudget.value.period_end,
+          )
+        : null,
+);
+
+const primaryStatus = computed(() =>
+    primaryBudget.value
+        ? getBudgetStatusMeta(
+              primaryBudget.value.status,
+              primaryBudget.value.total_over_budget,
+          )
+        : null,
+);
+
+const primaryDailySafe = computed(() =>
+    primaryBudget.value && primaryPeriod.value
+        ? getDailySafeSpend(
+              primaryBudget.value.total_remaining,
+              primaryPeriod.value,
+          )
+        : null,
+);
+
+const primaryIsGlobal = computed(
+    () =>
+        primaryBudget.value?.mode === 'global' ||
+        (primaryBudget.value?.items?.length ?? 0) === 0,
+);
+
+const primaryCategoryBreakdown = computed(
+    () => primaryBudget.value?.category_breakdown ?? [],
+);
+
+const primaryOverBudgetExcess = computed(() => {
+    if (!primaryBudget.value) {
+        return 0;
+    }
+
+    const itemsExcess = (primaryBudget.value.items ?? []).reduce(
+        (sum, item) => sum + Math.max(0, Number(item.over_budget ?? 0)),
+        0,
+    );
+
+    return Math.max(primaryBudget.value.total_over_budget ?? 0, itemsExcess);
+});
+
+const deleteTarget = ref<{ id: string; name: string } | null>(null);
+const isDeleting = ref(false);
+
+const isDeleteDialogOpen = computed({
+    get: () => Boolean(deleteTarget.value),
+    set: (open: boolean) => {
+        if (!open) {
+            deleteTarget.value = null;
+        }
+    },
+});
+
+const requestDelete = (budget: { id: string; name: string }) => {
+    deleteTarget.value = budget;
 };
 
-const getBadgeClass = (status: 'normal' | 'warning' | 'danger') => {
-    switch (status) {
-        case 'danger':
-            return 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20';
-        case 'warning':
-            return 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20';
-        default:
-            return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20';
+const executeDelete = () => {
+    if (!deleteTarget.value) {
+        return;
     }
-};
 
-const deleteBudget = (id: string, name: string) => {
-    if (confirm(`Apakah Anda yakin ingin menghapus anggaran "${name}"?`)) {
-        router.delete(`/budgets/${id}`);
-    }
+    isDeleting.value = true;
+    router.delete(`/budgets/${deleteTarget.value.id}`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            deleteTarget.value = null;
+        },
+        onFinish: () => {
+            isDeleting.value = false;
+        },
+    });
 };
 </script>
 
 <template>
-    <Head title="Budgets & Spending Limits" />
+    <Head title="Anggaran" />
 
-    <div class="flex flex-col gap-6 p-4 md:p-6">
+    <div
+        class="mx-auto flex h-full w-full max-w-6xl flex-1 flex-col gap-5 p-4 md:p-6 lg:gap-6 lg:p-8"
+    >
         <!-- Header -->
         <div
-            class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
+            class="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center"
         >
-            <div>
-                <h1 class="text-2xl font-extrabold tracking-tight md:text-3xl">
-                    Anggaran & Batas Pengeluaran
+            <div class="min-w-0">
+                <h1 class="text-2xl font-semibold tracking-tight text-balance">
+                    Anggaran
                 </h1>
-                <p class="mt-1 text-sm text-muted-foreground">
-                    Kendalikan arus kas dengan menetapkan batas pengeluaran
-                    bulanan per kategori.
+                <p class="mt-0.5 text-sm text-pretty text-muted-foreground">
+                    Atur batas pengeluaran per kategori untuk menjaga arus kas
+                    tetap terkendali setiap periode.
                 </p>
             </div>
+
             <Link
                 href="/budgets/create"
-                class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90"
+                class="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] sm:min-h-10 sm:w-auto"
             >
-                <PlusCircle class="h-4 w-4" />
+                <Plus class="size-4" aria-hidden="true" />
                 Buat Anggaran
             </Link>
         </div>
 
         <!-- Empty State -->
-        <EmptyState
-            v-if="!props.budgets || props.budgets.length === 0"
-            title="Belum Ada Anggaran Dibuat"
-            description="Buat anggaran bulanan untuk mengalokasikan limit belanja dan mencegah overspending."
+        <div
+            v-if="!budgets || budgets.length === 0"
+            class="flex flex-col items-center justify-center rounded-xl border border-dashed bg-card px-6 py-14 text-center"
         >
-            <template #action>
-                <Link
-                    href="/budgets/create"
-                    class="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90"
-                >
-                    <PlusCircle class="h-4 w-4" />
-                    Buat Anggaran Sekarang
-                </Link>
-            </template>
-        </EmptyState>
+            <div
+                class="mb-4 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary"
+            >
+                <PiggyBank class="size-6" aria-hidden="true" />
+            </div>
+            <h2 class="text-base font-semibold text-balance text-foreground">
+                Belum ada anggaran yang dibuat
+            </h2>
+            <p
+                class="mt-1.5 max-w-md text-sm text-pretty text-muted-foreground"
+            >
+                Tetapkan batas pengeluaran bulanan per kategori agar Anda bisa
+                memantau sisa anggaran harian dan mencegah pemborosan.
+            </p>
+            <Link
+                href="/budgets/create"
+                class="mt-5 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-10"
+            >
+                <Plus class="size-4" aria-hidden="true" />
+                Buat Anggaran Pertama
+            </Link>
+        </div>
 
         <template v-else>
-            <!-- Current / Latest Budget Hero Card -->
-            <div
-                v-if="activeBudget"
-                class="space-y-6 rounded-2xl border bg-card p-6 text-card-foreground shadow-sm"
+            <!-- Primary Active Budget Hero -->
+            <section
+                v-if="primaryBudget && primaryPeriod && primaryStatus"
+                aria-labelledby="primary-budget-heading"
+                class="@container overflow-hidden rounded-xl border bg-card"
             >
+                <!-- Header Row -->
                 <div
-                    class="flex flex-col justify-between gap-3 border-b pb-4 sm:flex-row sm:items-center"
+                    class="flex flex-col justify-between gap-3 border-b p-5 sm:flex-row sm:items-center sm:px-6"
                 >
-                    <div class="flex items-center gap-3">
+                    <div class="flex min-w-0 items-start gap-3">
                         <div
-                            class="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                            class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                            aria-hidden="true"
                         >
-                            <PiggyBank class="h-6 w-6" />
+                            <PiggyBank class="size-5" />
                         </div>
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <h2 class="text-xl font-bold tracking-tight">
-                                    {{ activeBudget.name }}
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2
+                                    id="primary-budget-heading"
+                                    class="text-lg font-semibold tracking-tight text-balance break-words sm:text-xl"
+                                >
+                                    {{ primaryBudget.name }}
                                 </h2>
                                 <span
-                                    class="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary"
+                                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
+                                    :class="primaryPeriod.badgeClass"
                                 >
-                                    Aktif
+                                    {{ primaryPeriod.label }}
+                                </span>
+                                <span
+                                    v-if="primaryIsGlobal"
+                                    class="inline-flex items-center rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+                                >
+                                    Jatah Global
                                 </span>
                             </div>
                             <p
-                                class="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground"
+                                class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
                             >
-                                <Calendar class="h-3.5 w-3.5" />
-                                {{ activeBudget.period_start }} s/d
-                                {{ activeBudget.period_end }}
+                                <Calendar class="size-3.5" aria-hidden="true" />
+                                <span>{{ primaryPeriod.rangeLabel }}</span>
+                                <template
+                                    v-if="primaryPeriod.state === 'active'"
+                                >
+                                    <span aria-hidden="true">·</span>
+                                    <span class="tabular-nums">
+                                        Sisa
+                                        {{ primaryPeriod.daysRemaining }} hari
+                                    </span>
+                                </template>
                             </p>
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div class="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                         <Link
-                            :href="`/budgets/${activeBudget.id}/edit`"
-                            class="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted"
+                            :href="`/budgets/${primaryBudget.id}/edit`"
+                            class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-9"
                         >
-                            <Edit class="h-3.5 w-3.5" />
+                            <Pencil class="size-4" aria-hidden="true" />
                             Edit
                         </Link>
                         <button
                             type="button"
-                            @click="
-                                deleteBudget(activeBudget.id, activeBudget.name)
-                            "
-                            class="inline-flex items-center gap-1 rounded-md border border-rose-200 px-3 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900/50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                            @click="requestDelete(primaryBudget)"
+                            class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-background px-3.5 text-sm font-medium text-rose-600 transition-colors hover:bg-rose-50 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-9 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/40"
                         >
-                            <Trash2 class="h-3.5 w-3.5" />
+                            <Trash2 class="size-4" aria-hidden="true" />
                             Hapus
                         </button>
                     </div>
                 </div>
 
-                <!-- Over Budget Alert Banner -->
+                <!-- Over-budget Alert -->
                 <div
-                    v-if="activeBudget.over_budget_count > 0"
-                    class="flex items-center gap-3 rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-600 dark:text-rose-400"
+                    v-if="
+                        primaryBudget.over_budget_count > 0 ||
+                        (primaryIsGlobal && primaryBudget.total_over_budget > 0)
+                    "
+                    role="alert"
+                    class="flex items-start gap-3 border-b border-rose-500/20 bg-rose-500/[0.07] px-5 py-3.5 text-sm text-rose-700 sm:px-6 dark:text-rose-300"
                 >
-                    <AlertTriangle class="h-5 w-5 shrink-0" />
-                    <div>
-                        <p class="font-bold">
-                            Peringatan:
-                            {{ activeBudget.over_budget_count }} kategori telah
-                            melebihi batas anggaran!
+                    <AlertTriangle
+                        class="mt-0.5 size-4 shrink-0"
+                        aria-hidden="true"
+                    />
+                    <div class="min-w-0 text-xs sm:text-sm">
+                        <p class="font-semibold">
+                            {{
+                                primaryIsGlobal
+                                    ? 'Pengeluaran melebihi jatah bulanan yang ditetapkan'
+                                    : `${primaryBudget.over_budget_count} kategori melebihi batas anggaran`
+                            }}
                         </p>
-                        <p
-                            class="text-xs text-rose-600/80 dark:text-rose-400/80"
-                        >
-                            Total kelebihan pengeluaran:
-                            <MoneyDisplay
-                                :amount="activeBudget.total_over_budget"
-                            />
+                        <p class="mt-0.5 text-xs tabular-nums opacity-90">
+                            Total pengeluaran berlebih:
+                            <MoneyDisplay :amount="primaryOverBudgetExcess" />
                         </p>
                     </div>
                 </div>
 
-                <!-- Overall Spending Progress -->
-                <div class="space-y-3">
-                    <div
-                        class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center"
-                    >
-                        <div>
-                            <span
-                                class="text-xs font-medium tracking-wider text-muted-foreground uppercase"
-                                >Total Pengeluaran</span
-                            >
-                            <div class="mt-1 text-3xl font-black">
-                                <MoneyDisplay
-                                    :amount="activeBudget.total_spent"
-                                />
-                                <span
-                                    class="text-sm font-normal text-muted-foreground"
-                                >
-                                    /
-                                    <MoneyDisplay
-                                        :amount="activeBudget.total_budget"
-                                    />
-                                </span>
-                            </div>
-                        </div>
+                <!-- Hero Progress & Circular Ring -->
+                <div
+                    class="flex flex-col gap-5 p-5 sm:p-6 @md:flex-row @md:items-center @md:justify-between"
+                >
+                    <div class="min-w-0 flex-1">
+                        <p
+                            class="text-xs font-medium tracking-wider text-muted-foreground uppercase"
+                        >
+                            Total Terpakai
+                        </p>
+                        <p
+                            class="mt-2 text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl"
+                        >
+                            <MoneyDisplay :amount="primaryBudget.total_spent" />
+                        </p>
 
-                        <div class="flex items-center gap-3">
+                        <div class="mt-2.5 flex flex-wrap items-center gap-2">
                             <span
-                                :class="[
-                                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold',
-                                    getBadgeClass(activeBudget.status),
-                                ]"
+                                class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium"
+                                :class="primaryStatus.badgeClass"
                             >
                                 <component
                                     :is="
-                                        activeBudget.status === 'danger'
+                                        primaryBudget.status === 'danger'
                                             ? AlertTriangle
                                             : CheckCircle2
                                     "
-                                    class="h-3.5 w-3.5"
+                                    class="size-3.5"
+                                    aria-hidden="true"
                                 />
-                                {{ activeBudget.percentage }}% Terpakai
+                                {{ primaryStatus.label }}
                             </span>
-                            <div class="text-right text-xs">
-                                <p class="text-muted-foreground">
-                                    Sisa Anggaran
-                                </p>
-                                <p class="font-bold text-foreground">
+                            <span
+                                class="text-xs text-muted-foreground tabular-nums"
+                            >
+                                dari batas
+                                <strong class="font-medium text-foreground">
                                     <MoneyDisplay
-                                        :amount="activeBudget.total_remaining"
+                                        :amount="primaryBudget.total_budget"
                                     />
-                                </p>
-                            </div>
+                                </strong>
+                            </span>
                         </div>
                     </div>
 
-                    <!-- Progress Bar -->
+                    <!-- Accessible Native Progress Ring -->
                     <div
-                        class="h-3.5 w-full overflow-hidden rounded-full bg-secondary"
+                        class="finova-progress-ring-wrapper shrink-0 self-start @md:self-center"
                     >
-                        <div
-                            class="h-full rounded-full transition-all duration-500"
-                            :class="getProgressColor(activeBudget.status)"
+                        <progress
+                            class="finova-progress-ring"
+                            max="100"
+                            :value="Math.min(100, primaryBudget.percentage)"
+                            :aria-label="`Persentase pemakaian ${primaryBudget.name}`"
+                            :aria-valuetext="`${primaryBudget.percentage}% terpakai`"
                             :style="{
-                                width: `${Math.min(100, activeBudget.percentage)}%`,
+                                '--value': Math.min(
+                                    100,
+                                    primaryBudget.percentage,
+                                ),
+                                '--fill-color': primaryStatus.color,
+                                '--size': '108px',
+                                '--thickness': '10px',
                             }"
-                        ></div>
+                        />
+                        <div
+                            class="finova-progress-ring-content text-center"
+                            aria-hidden="true"
+                        >
+                            <span
+                                class="block text-lg font-semibold tracking-tight tabular-nums"
+                                :class="primaryStatus.textClass"
+                            >
+                                {{ primaryBudget.percentage }}%
+                            </span>
+                            <span
+                                class="block text-[10px] font-medium text-muted-foreground"
+                            >
+                                terpakai
+                            </span>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Category Breakdown Grid -->
-                <div>
-                    <h3
-                        class="mb-4 text-sm font-bold tracking-wider text-muted-foreground uppercase"
-                    >
-                        Alokasi per Kategori ({{ activeBudget.items.length }})
-                    </h3>
+                <!-- 3-Cell Hairline Strip -->
+                <div
+                    class="grid grid-cols-2 gap-px border-t bg-border @md:grid-cols-3"
+                >
+                    <div class="bg-card px-4 py-3.5 sm:px-5">
+                        <p class="text-xs font-medium text-muted-foreground">
+                            Batas Anggaran
+                        </p>
+                        <p
+                            class="mt-1 text-base font-semibold tracking-tight tabular-nums"
+                        >
+                            <MoneyDisplay
+                                :amount="primaryBudget.total_budget"
+                            />
+                        </p>
+                        <p
+                            class="mt-0.5 text-xs text-muted-foreground tabular-nums"
+                        >
+                            {{
+                                primaryIsGlobal
+                                    ? 'Semua pengeluaran'
+                                    : `${primaryBudget.items.length} kategori`
+                            }}
+                        </p>
+                    </div>
 
-                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div class="bg-card px-4 py-3.5 sm:px-5">
+                        <p class="text-xs font-medium text-muted-foreground">
+                            {{
+                                primaryBudget.total_over_budget > 0
+                                    ? 'Melebihi Batas'
+                                    : 'Sisa Anggaran'
+                            }}
+                        </p>
+                        <p
+                            class="mt-1 text-base font-semibold tracking-tight tabular-nums"
+                            :class="
+                                primaryBudget.total_over_budget > 0
+                                    ? 'text-rose-600 dark:text-rose-400'
+                                    : 'text-emerald-600 dark:text-emerald-400'
+                            "
+                        >
+                            <MoneyDisplay
+                                :amount="
+                                    primaryBudget.total_over_budget > 0
+                                        ? primaryBudget.total_over_budget
+                                        : primaryBudget.total_remaining
+                                "
+                            />
+                        </p>
+                        <p class="mt-0.5 text-xs text-muted-foreground">
+                            {{
+                                primaryBudget.total_over_budget > 0
+                                    ? 'Perlu penyesuaian'
+                                    : 'Tersedia dipakai'
+                            }}
+                        </p>
+                    </div>
+
+                    <div
+                        class="col-span-2 flex items-center justify-between gap-3 bg-card px-4 py-3.5 sm:px-5 @md:col-span-1 @md:block"
+                    >
+                        <div>
+                            <p
+                                class="text-xs font-medium text-muted-foreground"
+                            >
+                                {{
+                                    primaryDailySafe !== null
+                                        ? 'Batas Aman Harian'
+                                        : 'Durasi Periode'
+                                }}
+                            </p>
+                            <p
+                                class="mt-0.5 text-xs text-muted-foreground @md:hidden"
+                            >
+                                {{
+                                    primaryDailySafe !== null
+                                        ? `Untuk ${primaryPeriod.daysRemaining} hari tersisa`
+                                        : primaryPeriod.label
+                                }}
+                            </p>
+                        </div>
+                        <div class="text-right @md:text-left">
+                            <p
+                                class="text-base font-semibold tracking-tight tabular-nums @md:mt-1"
+                            >
+                                <MoneyDisplay
+                                    v-if="primaryDailySafe !== null"
+                                    :amount="primaryDailySafe"
+                                />
+                                <template v-else>
+                                    {{ primaryPeriod.totalDays }} hari
+                                </template>
+                            </p>
+                            <p
+                                class="mt-0.5 hidden text-xs text-muted-foreground @md:block"
+                            >
+                                {{
+                                    primaryDailySafe !== null
+                                        ? `Untuk ${primaryPeriod.daysRemaining} hari tersisa`
+                                        : primaryPeriod.label
+                                }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Category Allocations / Global Breakdown Grid -->
+                <div class="border-t p-5 sm:p-6">
+                    <div
+                        class="mb-4 flex flex-wrap items-center justify-between gap-2"
+                    >
+                        <h3 class="text-sm font-semibold text-foreground">
+                            {{
+                                primaryIsGlobal
+                                    ? `Sebaran Pengeluaran Aktual (${primaryCategoryBreakdown.length})`
+                                    : `Alokasi per Kategori (${primaryBudget.items.length})`
+                            }}
+                        </h3>
+                        <Link
+                            :href="`/budgets/${primaryBudget.id}`"
+                            class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                        >
+                            Lihat detail &amp; transaksi
+                            <ArrowRight class="size-3.5" aria-hidden="true" />
+                        </Link>
+                    </div>
+
+                    <!-- Global Mode Breakdown Grid -->
+                    <template v-if="primaryIsGlobal">
                         <div
-                            v-for="item in activeBudget.items"
-                            :key="item.id"
-                            class="space-y-2.5 rounded-xl border bg-card/60 p-4 shadow-2xs transition-all hover:border-primary/40"
+                            v-if="primaryCategoryBreakdown.length === 0"
+                            class="rounded-xl border border-dashed bg-background px-4 py-6 text-center text-xs text-muted-foreground"
+                        >
+                            Belum ada pengeluaran tercatat pada periode ini.
+                        </div>
+                        <div
+                            v-else
+                            class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
                         >
                             <div
-                                class="flex items-center justify-between gap-2"
+                                v-for="row in primaryCategoryBreakdown"
+                                :key="row.category_id ?? 'uncategorized'"
+                                class="flex flex-col justify-between gap-3 rounded-xl border bg-background p-4"
                             >
-                                <div class="flex min-w-0 items-center gap-2">
-                                    <CategoryIcon
-                                        v-if="item.category"
-                                        :icon="item.category.icon || 'circle'"
-                                        :color="
-                                            item.category.color || '#6B7280'
-                                        "
-                                        class="h-4 w-4 shrink-0"
-                                    />
-                                    <span
-                                        class="truncate text-sm font-semibold"
-                                        >{{
-                                            item.category?.name || 'Kategori'
-                                        }}</span
+                                <div
+                                    class="flex items-start justify-between gap-2"
+                                >
+                                    <div
+                                        class="flex min-w-0 items-center gap-2.5"
                                     >
+                                        <span
+                                            class="flex size-8 shrink-0 items-center justify-center rounded-lg"
+                                            :style="
+                                                getCategoryTintStyle(
+                                                    row.category.color,
+                                                )
+                                            "
+                                            aria-hidden="true"
+                                        >
+                                            <CategoryIcon
+                                                :icon="
+                                                    row.category.icon || 'tag'
+                                                "
+                                                class-name="size-4"
+                                            />
+                                        </span>
+                                        <span
+                                            class="truncate text-sm font-semibold text-foreground"
+                                        >
+                                            {{ row.category.name }}
+                                        </span>
+                                    </div>
+                                    <span
+                                        class="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground tabular-nums"
+                                    >
+                                        {{ row.share_percentage }}%
+                                    </span>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <div
+                                        class="flex items-baseline justify-between gap-2 text-xs tabular-nums"
+                                    >
+                                        <span
+                                            class="font-semibold text-foreground"
+                                        >
+                                            <MoneyDisplay :amount="row.spent" />
+                                        </span>
+                                        <span class="text-muted-foreground">
+                                            {{ row.budget_percentage }}% jatah
+                                        </span>
+                                    </div>
+
+                                    <progress
+                                        class="finova-progress block h-1.5 w-full"
+                                        max="100"
+                                        :value="
+                                            Math.min(100, row.budget_percentage)
+                                        "
+                                        :style="{
+                                            '--progress-fill':
+                                                row.category.color || '#3b82f6',
+                                        }"
+                                        :aria-label="`Pengeluaran ${row.category.name} ${row.budget_percentage} persen dari jatah`"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <div
+                        v-else
+                        class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                    >
+                        <div
+                            v-for="item in primaryBudget.items"
+                            :key="item.id"
+                            class="flex flex-col justify-between gap-3 rounded-xl border bg-background p-4"
+                        >
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex min-w-0 items-center gap-2.5">
+                                    <span
+                                        class="flex size-8 shrink-0 items-center justify-center rounded-lg"
+                                        :style="
+                                            getCategoryTintStyle(
+                                                item.category?.color,
+                                            )
+                                        "
+                                        aria-hidden="true"
+                                    >
+                                        <CategoryIcon
+                                            :icon="
+                                                item.category?.icon || 'circle'
+                                            "
+                                            class-name="size-4"
+                                        />
+                                    </span>
+                                    <span
+                                        class="truncate text-sm font-semibold text-foreground"
+                                    >
+                                        {{ item.category?.name || 'Kategori' }}
+                                    </span>
                                 </div>
                                 <span
-                                    :class="[
-                                        'shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold',
-                                        getBadgeClass(item.status),
-                                    ]"
+                                    class="shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums"
+                                    :class="
+                                        getBudgetStatusMeta(
+                                            item.status,
+                                            item.over_budget,
+                                        ).badgeClass
+                                    "
                                 >
                                     {{ item.percentage }}%
                                 </span>
                             </div>
 
-                            <div
-                                class="flex items-baseline justify-between text-xs text-muted-foreground"
-                            >
-                                <span>
-                                    Terpakai:
-                                    <strong
-                                        :class="{
-                                            'font-bold text-rose-500':
-                                                item.status === 'danger',
-                                        }"
+                            <div class="space-y-2">
+                                <div
+                                    class="flex items-baseline justify-between gap-2 text-xs tabular-nums"
+                                >
+                                    <span
+                                        class="font-semibold"
+                                        :class="
+                                            item.status === 'danger'
+                                                ? 'text-rose-600 dark:text-rose-400'
+                                                : 'text-foreground'
+                                        "
                                     >
                                         <MoneyDisplay :amount="item.spent" />
-                                    </strong>
-                                </span>
-                                <span>
-                                    Limit:
-                                    <strong class="text-foreground">
+                                    </span>
+                                    <span class="text-muted-foreground">
+                                        /
                                         <MoneyDisplay :amount="item.limit" />
-                                    </strong>
-                                </span>
-                            </div>
+                                    </span>
+                                </div>
 
-                            <!-- Bar -->
-                            <div
-                                class="h-2 w-full overflow-hidden rounded-full bg-secondary"
-                            >
-                                <div
-                                    class="h-full rounded-full transition-all duration-300"
-                                    :class="getProgressColor(item.status)"
+                                <progress
+                                    class="finova-progress block h-1.5 w-full"
+                                    max="100"
+                                    :value="Math.min(100, item.percentage)"
                                     :style="{
-                                        width: `${Math.min(100, item.percentage)}%`,
+                                        '--progress-fill': getBudgetStatusMeta(
+                                            item.status,
+                                            item.over_budget,
+                                        ).color,
                                     }"
-                                ></div>
-                            </div>
+                                    :aria-label="`Pemakaian anggaran ${item.category?.name || 'kategori'} ${item.percentage} persen`"
+                                />
 
-                            <div
-                                class="flex justify-between text-[11px] font-medium"
-                            >
-                                <span
-                                    v-if="item.over_budget > 0"
-                                    class="text-rose-500"
-                                >
-                                    Over
-                                    <MoneyDisplay :amount="item.over_budget" />
-                                </span>
-                                <span v-else class="text-muted-foreground">
-                                    Sisa
-                                    <MoneyDisplay :amount="item.remaining" />
-                                </span>
+                                <p class="text-xs tabular-nums">
+                                    <span
+                                        v-if="item.over_budget > 0"
+                                        class="font-medium text-rose-600 dark:text-rose-400"
+                                    >
+                                        Melebihi
+                                        <MoneyDisplay
+                                            :amount="item.over_budget"
+                                        />
+                                    </span>
+                                    <span v-else class="text-muted-foreground">
+                                        Sisa
+                                        <MoneyDisplay
+                                            :amount="item.remaining"
+                                        />
+                                    </span>
+                                </p>
                             </div>
                         </div>
                     </div>
                 </div>
+            </section>
 
-                <div class="flex justify-end border-t pt-4">
-                    <Link
-                        :href="`/budgets/${activeBudget.id}`"
-                        class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+            <!-- Other / Previous Budgets -->
+            <section
+                v-if="otherBudgets.length > 0"
+                aria-labelledby="other-budgets-heading"
+                class="space-y-4"
+            >
+                <div class="flex items-center justify-between gap-2">
+                    <h2
+                        id="other-budgets-heading"
+                        class="text-lg font-semibold tracking-tight text-balance"
                     >
-                        Lihat Riwayat Transaksi Anggaran Ini
-                        <ChevronRight class="h-3.5 w-3.5" />
-                    </Link>
+                        Riwayat &amp; Periode Lainnya
+                    </h2>
+                    <span
+                        class="rounded-full border bg-card px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums"
+                    >
+                        {{ otherBudgets.length }} periode
+                    </span>
                 </div>
-            </div>
 
-            <!-- Previous Budgets Section -->
-            <div v-if="previousBudgets.length > 0" class="space-y-4">
-                <h3 class="text-lg font-bold tracking-tight">
-                    Riwayat Anggaran Sebelumnya
-                </h3>
-
-                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <div
-                        v-for="b in previousBudgets"
+                <div
+                    class="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3"
+                >
+                    <article
+                        v-for="b in otherBudgets"
                         :key="b.id"
-                        class="space-y-3 rounded-xl border bg-card p-5 shadow-2xs transition-colors hover:border-primary/40"
+                        class="@container flex min-w-0 flex-col justify-between rounded-xl border bg-card p-5"
                     >
-                        <div class="flex items-center justify-between">
-                            <h4 class="text-sm font-bold">{{ b.name }}</h4>
-                            <span
-                                :class="[
-                                    'rounded-full border px-2 py-0.5 text-[10px] font-bold',
-                                    getBadgeClass(b.status),
-                                ]"
-                            >
-                                {{ b.percentage }}%
-                            </span>
-                        </div>
-
-                        <p class="text-xs text-muted-foreground">
-                            {{ b.period_start }} s/d {{ b.period_end }}
-                        </p>
-
-                        <div class="space-y-1.5">
-                            <div
-                                class="flex justify-between text-xs text-muted-foreground"
-                            >
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <h3
+                                        class="text-base font-semibold text-balance break-words text-foreground"
+                                    >
+                                        <Link
+                                            :href="`/budgets/${b.id}`"
+                                            class="hover:text-primary hover:underline"
+                                        >
+                                            {{ b.name }}
+                                        </Link>
+                                    </h3>
+                                    <p
+                                        class="mt-0.5 text-xs text-muted-foreground"
+                                    >
+                                        {{
+                                            getBudgetPeriodMeta(
+                                                b.period_start,
+                                                b.period_end,
+                                            ).rangeLabel
+                                        }}
+                                    </p>
+                                </div>
                                 <span
-                                    ><MoneyDisplay :amount="b.total_spent"
-                                /></span>
-                                <span
-                                    ><MoneyDisplay :amount="b.total_budget"
-                                /></span>
+                                    class="shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums"
+                                    :class="
+                                        getBudgetStatusMeta(
+                                            b.status,
+                                            b.total_over_budget,
+                                        ).badgeClass
+                                    "
+                                >
+                                    {{ b.percentage }}%
+                                </span>
                             </div>
-                            <div
-                                class="h-1.5 w-full overflow-hidden rounded-full bg-secondary"
-                            >
+
+                            <div class="mt-4 space-y-2">
                                 <div
-                                    class="h-full rounded-full"
-                                    :class="getProgressColor(b.status)"
+                                    class="flex items-baseline justify-between gap-2 text-xs tabular-nums"
+                                >
+                                    <span class="font-semibold text-foreground">
+                                        <MoneyDisplay :amount="b.total_spent" />
+                                    </span>
+                                    <span class="text-muted-foreground">
+                                        Batas:
+                                        <MoneyDisplay
+                                            :amount="b.total_budget"
+                                        />
+                                    </span>
+                                </div>
+
+                                <progress
+                                    class="finova-progress block h-1.5 w-full"
+                                    max="100"
+                                    :value="Math.min(100, b.percentage)"
                                     :style="{
-                                        width: `${Math.min(100, b.percentage)}%`,
+                                        '--progress-fill': getBudgetStatusMeta(
+                                            b.status,
+                                            b.total_over_budget,
+                                        ).color,
                                     }"
-                                ></div>
+                                    :aria-label="`Pemakaian ${b.name} ${b.percentage} persen`"
+                                />
                             </div>
                         </div>
 
-                        <div
-                            class="flex items-center justify-between border-t pt-2 text-xs"
+                        <footer
+                            class="mt-4 flex items-center justify-between gap-2 border-t pt-3 text-xs"
                         >
                             <Link
                                 :href="`/budgets/${b.id}`"
-                                class="font-medium text-primary hover:underline"
+                                class="inline-flex min-h-9 items-center gap-1 font-medium text-primary hover:underline"
                             >
-                                Buka Detail
+                                Lihat detail
+                                <span class="sr-only"> {{ b.name }}</span>
+                                <ArrowRight
+                                    class="size-3.5"
+                                    aria-hidden="true"
+                                />
                             </Link>
-                            <button
-                                type="button"
-                                @click="deleteBudget(b.id, b.name)"
-                                class="text-rose-500 hover:text-rose-700"
-                            >
-                                Hapus
-                            </button>
-                        </div>
-                    </div>
+                            <div class="flex items-center gap-1">
+                                <Link
+                                    :href="`/budgets/${b.id}/edit`"
+                                    :aria-label="`Edit anggaran ${b.name}`"
+                                    class="inline-flex min-h-9 items-center rounded-md px-2.5 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                                >
+                                    Edit
+                                </Link>
+                                <button
+                                    type="button"
+                                    :aria-label="`Hapus anggaran ${b.name}`"
+                                    @click="requestDelete(b)"
+                                    class="inline-flex min-h-9 items-center rounded-md px-2.5 font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+                                >
+                                    Hapus
+                                </button>
+                            </div>
+                        </footer>
+                    </article>
                 </div>
-            </div>
+            </section>
         </template>
+
+        <!-- Delete Confirmation Dialog -->
+        <Dialog v-model:open="isDeleteDialogOpen">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Hapus Anggaran?</DialogTitle>
+                    <DialogDescription>
+                        Yakin ingin menghapus anggaran
+                        <strong>"{{ deleteTarget?.name }}"</strong>? Riwayat
+                        transaksi pengeluaran Anda tidak akan ikut terhapus.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <DialogFooter>
+                    <button
+                        type="button"
+                        @click="deleteTarget = null"
+                        class="inline-flex min-h-11 items-center justify-center rounded-lg border border-input bg-background px-4 text-sm font-medium text-foreground hover:bg-accent sm:min-h-9"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="button"
+                        :disabled="isDeleting"
+                        @click="executeDelete"
+                        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-destructive px-4 text-sm font-medium text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50 sm:min-h-9"
+                    >
+                        <Loader2
+                            v-if="isDeleting"
+                            class="size-4 animate-spin"
+                            aria-hidden="true"
+                        />
+                        {{ isDeleting ? 'Menghapus...' : 'Ya, Hapus' }}
+                    </button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>
