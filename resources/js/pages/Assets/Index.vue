@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import {
     ChevronRight,
+    Download,
     PieChart,
     Plus,
+    RefreshCw,
     Search as SearchIcon,
     TrendingDown,
     TrendingUp,
@@ -72,7 +74,35 @@ type TabKey = 'all' | 'investments' | 'other';
 
 const activeTab = ref<TabKey>('all');
 const searchQuery = ref('');
+const isSyncingPrices = ref(false);
 const tabRefs = ref<Partial<Record<TabKey, HTMLButtonElement>>>({});
+
+const hasSyncableAssets = computed(() =>
+    props.overview.all_assets.some(
+        (asset) =>
+            (asset.type === 'crypto' || asset.type === 'stock') &&
+            Boolean(asset.ticker?.trim()) &&
+            !getAssetTypeMeta(asset.type).isManualDefault,
+    ),
+);
+
+const syncAllPrices = () => {
+    if (isSyncingPrices.value) {
+        return;
+    }
+
+    isSyncingPrices.value = true;
+    router.post(
+        '/assets/sync-prices',
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                isSyncingPrices.value = false;
+            },
+        },
+    );
+};
 
 const tabs = computed(() => [
     {
@@ -199,11 +229,7 @@ const pnlBadgeClass = (pnl: number) => {
 };
 
 const isManualAsset = (asset: any) => {
-    return (
-        asset.manual_value !== null &&
-        asset.manual_value !== undefined &&
-        getAssetTypeMeta(asset.type).isManualDefault
-    );
+    return getAssetTypeMeta(asset.type).isManualDefault;
 };
 
 const resetFilters = () => {
@@ -232,13 +258,44 @@ const resetFilters = () => {
                 </p>
             </div>
 
-            <Link
-                href="/assets/create"
-                class="inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] sm:h-10 sm:w-auto"
+            <div
+                class="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap"
             >
-                <Plus class="size-4" aria-hidden="true" />
-                Tambah Aset
-            </Link>
+                <button
+                    v-if="hasSyncableAssets"
+                    type="button"
+                    :disabled="isSyncingPrices"
+                    title="Tarik harga terbaru saham &amp; kripto otomatis (Indodax, CoinGecko, Yahoo Finance)"
+                    class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-10 sm:px-3.5"
+                    @click="syncAllPrices"
+                >
+                    <RefreshCw
+                        class="size-4"
+                        :class="{ 'animate-spin': isSyncingPrices }"
+                        aria-hidden="true"
+                    />
+                    <span>{{
+                        isSyncingPrices ? 'Menyinkron...' : 'Sync Harga'
+                    }}</span>
+                </button>
+
+                <a
+                    v-if="overview.all_assets.length > 0"
+                    href="/assets/export"
+                    class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:min-h-10 sm:px-3.5"
+                >
+                    <Download class="size-4" aria-hidden="true" />
+                    <span>Ekspor CSV</span>
+                </a>
+
+                <Link
+                    href="/assets/create"
+                    class="inline-flex min-h-11 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] sm:min-h-10 sm:flex-initial"
+                >
+                    <Plus class="size-4" aria-hidden="true" />
+                    Tambah Aset
+                </Link>
+            </div>
         </div>
 
         <!-- Ringkasan Portofolio & Alokasi -->
@@ -744,6 +801,9 @@ const resetFilters = () => {
                                         <MoneyDisplay
                                             :amount="asset.current_price"
                                             :currency="asset.currency"
+                                            :maximum-fraction-digits="
+                                                asset.type === 'crypto' ? 4 : 2
+                                            "
                                         />
                                     </span>
                                     <span class="hidden @xs:inline">
