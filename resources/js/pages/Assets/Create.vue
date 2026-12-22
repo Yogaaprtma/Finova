@@ -216,7 +216,8 @@ const handleTotalInvestedChange = (val: number | null) => {
     const units = numericQuantity.value * stockMultiplier.value;
 
     if (units > 0) {
-        form.avg_purchase_price = Math.round(safeVal / units);
+        form.avg_purchase_price =
+            Math.round((safeVal / units) * 100000000) / 100000000;
     }
 };
 
@@ -261,7 +262,7 @@ const submit = () => {
         quantity: isManualAsset.value ? 1 : Number(data.quantity || 0),
         avg_purchase_price: data.avg_purchase_price || 0,
         current_price: isManualAsset.value ? 0 : data.current_price || 0,
-        manual_value: isManualAsset.value ? data.manual_value || 0 : 0,
+        manual_value: isManualAsset.value ? data.manual_value || 0 : null,
     })).post('/assets');
 };
 </script>
@@ -601,6 +602,8 @@ const submit = () => {
                                 id="asset-avg-price"
                                 :model-value="form.avg_purchase_price"
                                 :currency="form.currency"
+                                allow-decimal
+                                :max-decimals="4"
                                 placeholder="0"
                                 @update:model-value="handleAvgPriceChange"
                             />
@@ -663,6 +666,8 @@ const submit = () => {
                             id="asset-current-price"
                             v-model="form.current_price"
                             :currency="form.currency"
+                            allow-decimal
+                            :max-decimals="4"
                             placeholder="0"
                         />
                         <p
