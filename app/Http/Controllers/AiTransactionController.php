@@ -91,6 +91,33 @@ class AiTransactionController extends Controller
     }
 
     /**
+     * Parse an uploaded receipt photo into structured transaction data.
+     */
+    public function parseReceipt(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'image' => ['required', 'file', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
+        ]);
+
+        $result = $this->aiParserService->parseReceipt(
+            $validated['image'],
+            $request->user()
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'result' => $result['result']->toArray(),
+                'log_id' => $result['log_id'],
+                'matched_category_id' => $result['matched_category_id'],
+                'matched_account_id' => $result['matched_account_id'],
+                'matched_from_account_id' => $result['matched_from_account_id'],
+                'matched_to_account_id' => $result['matched_to_account_id'],
+            ],
+        ]);
+    }
+
+    /**
      * Reject an AI parsing result.
      */
     public function reject(Request $request): JsonResponse
