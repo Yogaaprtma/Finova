@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ArrowRight, Pencil, Plus, Trash2, Wallet } from '@lucide/vue';
+import {
+    ArrowRight,
+    Download,
+    Pencil,
+    Plus,
+    Trash2,
+    Wallet,
+} from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import MoneyDisplay from '@/components/MoneyDisplay.vue';
@@ -135,13 +142,23 @@ onBeforeUnmount(() => {
                     Kelola rekening bank, uang tunai, dan dompet digital Anda.
                 </p>
             </div>
-            <Link
-                href="/accounts/create"
-                class="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] sm:h-9 sm:w-auto"
-            >
-                <Plus class="size-4" aria-hidden="true" />
-                Tambah Rekening
-            </Link>
+            <div class="flex w-full shrink-0 items-center gap-2 sm:w-auto">
+                <a
+                    v-if="accounts.length > 0"
+                    href="/accounts/export"
+                    class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border bg-card px-3.5 text-sm font-medium whitespace-nowrap text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none sm:h-9 sm:min-h-0"
+                >
+                    <Download class="size-4" aria-hidden="true" />
+                    Ekspor CSV
+                </a>
+                <Link
+                    href="/accounts/create"
+                    class="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] sm:h-9 sm:flex-initial"
+                >
+                    <Plus class="size-4" aria-hidden="true" />
+                    Tambah Rekening
+                </Link>
+            </div>
         </header>
 
         <!-- Net Balance Overview Card -->
