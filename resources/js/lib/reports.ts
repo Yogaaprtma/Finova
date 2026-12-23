@@ -439,8 +439,8 @@ export const localizeReportPeriodLabel = (
         return '';
     }
 
-    const start = dayjs(periodInfo.start_date).locale('id');
-    const end = dayjs(periodInfo.end_date).locale('id');
+    const start = dayjs(String(periodInfo.start_date).slice(0, 10)).locale('id');
+    const end = dayjs(String(periodInfo.end_date).slice(0, 10)).locale('id');
 
     if (!start.isValid() || !end.isValid()) {
         return periodInfo.label || '';
