@@ -1,120 +1,142 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import {
-    ArrowDownRight,
-    ArrowRightLeft,
-    ArrowUpRight,
-    CircleDollarSign,
-    Pencil,
-    Trash2,
-} from '@lucide/vue';
+import { Pencil, Trash2 } from '@lucide/vue';
 import dayjs from 'dayjs';
 import 'dayjs/locale/id';
-import relativeTime from 'dayjs/plugin/relativeTime';
 import { computed } from 'vue';
+import CategoryIcon from '@/components/CategoryIcon.vue';
 import MoneyDisplay from '@/components/MoneyDisplay.vue';
-
-dayjs.extend(relativeTime);
+import {
+    getCategoryTintStyle,
+    getSignedTransactionAmount,
+    getTransactionAccountDisplay,
+    getTransactionTypeMeta,
+} from '@/lib/transactions';
 
 const props = withDefaults(
     defineProps<{
         transaction: any;
         fallbackCurrency?: string;
+        showAccount?: boolean;
+        compactDate?: boolean;
     }>(),
     {
         fallbackCurrency: 'IDR',
+        showAccount: false,
+        compactDate: false,
     },
 );
 
 const emit = defineEmits(['edit', 'delete']);
 
-const formattedDate = computed(() => {
-    const date = dayjs(props.transaction.date).locale('id');
+const typeMeta = computed(() => getTransactionTypeMeta(props.transaction.type));
+const isTransfer = computed(() => props.transaction.type === 'transfer');
 
-    if (date.isAfter(dayjs().subtract(2, 'day'))) {
-        return date.fromNow();
+const formattedDate = computed(() => {
+    const raw = String(props.transaction.date ?? '');
+    const datePart = raw.slice(0, 10);
+    const date = dayjs(datePart).locale('id');
+
+    if (!date.isValid()) {
+        return '';
     }
 
-    return date.year() === dayjs().year()
+    const today = dayjs().startOf('day');
+    const diffDays = today.diff(date.startOf('day'), 'day');
+
+    if (diffDays === 0) {
+        return 'Hari ini';
+    }
+
+    if (diffDays === 1) {
+        return 'Kemarin';
+    }
+
+    return date.year() === today.year()
         ? date.format('D MMM')
         : date.format('D MMM YYYY');
 });
 
-const isIncome = computed(() => props.transaction.type === 'income');
-const isExpense = computed(() => props.transaction.type === 'expense');
-const isTransfer = computed(() => props.transaction.type === 'transfer');
+const displayAmount = computed(() =>
+    getSignedTransactionAmount(props.transaction),
+);
 
-const typeTone = computed(() => {
-    if (isIncome.value) {
-        return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400';
-    }
+const shouldShowSign = computed(() => typeMeta.value.sign !== 0);
 
-    if (isExpense.value) {
-        return 'bg-rose-500/10 text-rose-600 dark:text-rose-400';
-    }
-
-    if (isTransfer.value) {
-        return 'bg-sky-500/10 text-sky-600 dark:text-sky-400';
-    }
-
-    return 'bg-primary/10 text-primary';
-});
-
-const getIcon = () => {
-    if (isIncome.value) {
-        return ArrowUpRight;
-    }
-
-    if (isExpense.value) {
-        return ArrowDownRight;
-    }
-
-    if (isTransfer.value) {
-        return ArrowRightLeft;
-    }
-
-    return CircleDollarSign;
-};
-
-const displayAmount = computed(() => {
-    if (isExpense.value) {
-        return -props.transaction.amount;
-    }
-
-    return props.transaction.amount;
-});
-
-const subtitleLabel = computed(() => {
+const categoryLabel = computed(() => {
     if (props.transaction.category?.name) {
         return props.transaction.category.name;
     }
 
-    if (isTransfer.value) {
-        return 'Transfer';
-    }
-
-    if (props.transaction.type === 'adjustment') {
-        return 'Penyesuaian';
+    if (
+        props.transaction.type !== 'income' &&
+        props.transaction.type !== 'expense'
+    ) {
+        return typeMeta.value.label;
     }
 
     return 'Tanpa Kategori';
 });
+
+const accountDisplay = computed(() =>
+    getTransactionAccountDisplay(props.transaction),
+);
+
+const subtitleParts = computed(() => {
+    const parts: string[] = [];
+
+    if (isTransfer.value && accountDisplay.value) {
+        parts.push(accountDisplay.value);
+    } else {
+        parts.push(categoryLabel.value);
+
+        if (props.showAccount && accountDisplay.value) {
+            parts.push(accountDisplay.value);
+        }
+    }
+
+    if (!props.compactDate && formattedDate.value) {
+        parts.push(formattedDate.value);
+    }
+
+    return parts;
+});
+
+const hasCategoryIcon = computed(() =>
+    Boolean(props.transaction.category?.icon && !isTransfer.value),
+);
+
+const rowTitle = computed(
+    () => props.transaction.description || 'Tanpa Keterangan',
+);
 </script>
 
 <template>
     <div
-        class="group relative flex min-w-0 items-center justify-between gap-3 border-b px-4 py-3.5 transition-colors last:border-0 hover:bg-muted/45 sm:px-6"
+        class="group relative flex min-w-0 items-center justify-between gap-3 border-b px-4 py-3.5 transition-colors last:border-0 hover:bg-muted/40 sm:px-5"
     >
-        <div class="flex min-w-0 flex-1 items-center gap-3 sm:gap-3.5">
+        <div class="flex min-w-0 flex-1 items-center gap-3">
             <!-- Icon -->
             <div
+                v-if="hasCategoryIcon"
+                class="flex size-10 shrink-0 items-center justify-center rounded-xl"
+                :style="getCategoryTintStyle(transaction.category.color)"
+                aria-hidden="true"
+            >
+                <CategoryIcon
+                    :icon="transaction.category.icon"
+                    class-name="size-5"
+                />
+            </div>
+            <div
+                v-else
                 :class="[
                     'flex size-10 shrink-0 items-center justify-center rounded-xl',
-                    typeTone,
+                    typeMeta.badgeClass,
                 ]"
                 aria-hidden="true"
             >
-                <component :is="getIcon()" class="size-5" />
+                <component :is="typeMeta.icon" class="size-5" />
             </div>
 
             <!-- Details -->
@@ -123,47 +145,51 @@ const subtitleLabel = computed(() => {
                     :href="`/transactions/${transaction.id}`"
                     class="block truncate text-sm font-medium text-foreground transition-colors group-hover:text-primary after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
                 >
-                    {{ transaction.description || 'Tanpa Keterangan' }}
+                    {{ rowTitle }}
                 </Link>
                 <p class="mt-0.5 truncate text-xs text-muted-foreground">
-                    <span>{{ subtitleLabel }}</span>
-                    <span> · </span>
-                    <span>{{ formattedDate }}</span>
+                    <template v-for="(part, idx) in subtitleParts" :key="idx">
+                        <span v-if="idx > 0" aria-hidden="true"> · </span>
+                        <span>{{ part }}</span>
+                    </template>
                 </p>
             </div>
         </div>
 
-        <!-- Amount & Actions -->
+        <!-- Amount & Quick Actions -->
         <div class="flex shrink-0 items-center gap-2 sm:gap-3">
             <div class="text-right tabular-nums">
-                <span class="block text-sm font-semibold whitespace-nowrap">
+                <span
+                    class="block text-sm font-semibold whitespace-nowrap"
+                    :class="typeMeta.amountClass"
+                >
                     <MoneyDisplay
                         :amount="displayAmount"
                         :currency="transaction.currency || fallbackCurrency"
-                        :showSign="true"
+                        :show-sign="shouldShowSign"
                     />
                 </span>
             </div>
 
-            <!-- Desktop quick actions -->
+            <!-- Desktop quick actions (also revealed on keyboard focus) -->
             <div
-                class="relative z-10 hidden items-center gap-0.5 sm:flex sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100"
+                class="relative z-10 hidden items-center gap-0.5 sm:flex sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
             >
                 <button
                     type="button"
                     @click="emit('edit', transaction)"
-                    aria-label="Ubah transaksi"
-                    class="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    :aria-label="`Ubah transaksi ${rowTitle}`"
+                    class="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
                 >
-                    <Pencil class="size-4" />
+                    <Pencil class="size-4" aria-hidden="true" />
                 </button>
                 <button
                     type="button"
                     @click="emit('delete', transaction)"
-                    aria-label="Hapus transaksi"
-                    class="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                    :aria-label="`Hapus transaksi ${rowTitle}`"
+                    class="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-600 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
                 >
-                    <Trash2 class="size-4" />
+                    <Trash2 class="size-4" aria-hidden="true" />
                 </button>
             </div>
         </div>
