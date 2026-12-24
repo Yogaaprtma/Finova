@@ -147,11 +147,11 @@ const displayTitle = computed(() => {
     }
 
     if (isLogin.value) {
-        return 'Welcome Back';
+        return 'Selamat Datang Kembali';
     }
 
     if (isRegister.value) {
-        return 'Create an Account';
+        return 'Buat Akun Baru';
     }
 
     return 'Finova';
@@ -163,11 +163,11 @@ const displayDescription = computed(() => {
     }
 
     if (isLogin.value) {
-        return 'Welcome back, please enter your details';
+        return 'Masuk untuk memantau arus kas, aset, dan rencana keuangan Anda.';
     }
 
     if (isRegister.value) {
-        return 'Start managing your wealth and financial freedom today';
+        return 'Mulai kelola keuangan pribadi dan kekayaan bersih Anda hari ini.';
     }
 
     return '';
@@ -225,11 +225,11 @@ const displayDescription = computed(() => {
                     <button
                         v-if="isAuthTab"
                         type="button"
-                        title="Replay Splash & Onboarding Intro"
+                        title="Putar ulang intro Finova"
                         class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border/80 bg-muted/50 px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-blue-500/30 hover:bg-blue-500/10 hover:text-blue-600 active:scale-95 dark:hover:text-blue-400"
                         @click="replayIntro"
                     >
-                        <Sparkles class="size-3.5" />
+                        <Sparkles class="size-3.5" aria-hidden="true" />
                         <span>Intro</span>
                     </button>
 
@@ -244,7 +244,7 @@ const displayDescription = computed(() => {
                                 class="relative inline-flex size-2 rounded-full bg-blue-500"
                             />
                         </span>
-                        <span>Wealth OS</span>
+                        <span>Keuangan Pribadi</span>
                     </div>
                 </div>
             </div>
@@ -283,7 +283,7 @@ const displayDescription = computed(() => {
                                 : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
                         ]"
                     >
-                        Sign In
+                        Masuk
                     </Link>
                     <Link
                         :href="register()"
@@ -295,7 +295,7 @@ const displayDescription = computed(() => {
                                 : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white',
                         ]"
                     >
-                        Signup
+                        Daftar
                     </Link>
                 </div>
 
@@ -305,11 +305,12 @@ const displayDescription = computed(() => {
 
             <!-- BOTTOM FOOTER TESTIMONIAL / TRUST STATEMENT -->
             <div class="mx-auto w-full max-w-[420px] pt-4 text-center">
-                <p class="text-xs leading-relaxed text-muted-foreground/80">
-                    Join the millions of smart investors who trust us to manage
-                    their finances. Log in to access your personalized
-                    dashboard, track your portfolio performance, and make
-                    informed investment decisions.
+                <p
+                    class="text-xs leading-relaxed text-pretty text-muted-foreground/80"
+                >
+                    Kelola arus kas, anggaran bulanan, portofolio aset, dan
+                    target tabungan Anda dalam satu tempat yang aman, modern,
+                    dan terstruktur bersama Finova.
                 </p>
             </div>
         </div>
@@ -357,7 +358,7 @@ const displayDescription = computed(() => {
                 >
                     <img
                         src="/images/auth-vault.jpg"
-                        alt="Finova Bank-Grade Safe Vault"
+                        alt="Brankas Keamanan Finova"
                         class="animate-float pointer-events-none h-[340px] w-[340px] rounded-3xl object-contain drop-shadow-[0_24px_48px_rgba(37,99,235,0.22)] select-none xl:h-[420px] xl:w-[420px]"
                     />
                 </div>
@@ -369,7 +370,7 @@ const displayDescription = computed(() => {
                     <ShieldCheck
                         class="size-4 text-blue-600 dark:text-blue-400"
                     />
-                    <span>Bank-Grade 256-Bit Security • 100% Privacy</span>
+                    <span>Enkripsi 256-Bit • Privasi Terjaga 100%</span>
                 </div>
             </div>
         </div>
