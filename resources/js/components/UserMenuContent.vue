@@ -33,8 +33,8 @@ defineProps<Props>();
     <DropdownMenuGroup>
         <DropdownMenuItem :as-child="true">
             <Link class="block w-full cursor-pointer" :href="edit()" prefetch>
-                <Settings class="mr-2 h-4 w-4" />
-                Settings
+                <Settings class="mr-2 size-4" aria-hidden="true" />
+                Pengaturan
             </Link>
         </DropdownMenuItem>
     </DropdownMenuGroup>
@@ -43,12 +43,12 @@ defineProps<Props>();
         <Link
             class="block w-full cursor-pointer"
             :href="logout()"
-            @click="handleLogout"
             as="button"
             data-test="logout-button"
+            @click="handleLogout"
         >
-            <LogOut class="mr-2 h-4 w-4" />
-            Log out
+            <LogOut class="mr-2 size-4" aria-hidden="true" />
+            Keluar
         </Link>
     </DropdownMenuItem>
 </template>
