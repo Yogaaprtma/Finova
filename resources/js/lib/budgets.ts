@@ -2,6 +2,7 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/id';
 
 export type BudgetStatus = 'normal' | 'warning' | 'danger';
+export type BudgetMode = 'global' | 'category';
 
 export interface BudgetCategoryItem {
     id: string;
@@ -20,9 +21,23 @@ export interface BudgetCategoryItem {
     status: BudgetStatus;
 }
 
+export interface BudgetCategoryBreakdownItem {
+    category_id: string | null;
+    category: {
+        id: string;
+        name: string;
+        icon?: string;
+        color?: string;
+    };
+    spent: number;
+    share_percentage: number;
+    budget_percentage: number;
+}
+
 export interface BudgetProgress {
     id: string;
     name: string;
+    mode?: BudgetMode;
     period_start: string;
     period_end: string;
     total_budget: number;
@@ -33,6 +48,7 @@ export interface BudgetProgress {
     status: BudgetStatus;
     over_budget_count: number;
     items: BudgetCategoryItem[];
+    category_breakdown?: BudgetCategoryBreakdownItem[];
 }
 
 export const getBudgetStatusMeta = (
