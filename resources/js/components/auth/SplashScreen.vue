@@ -84,7 +84,7 @@ onBeforeUnmount(() => {
         ref="overlayRef"
         role="status"
         aria-live="polite"
-        aria-label="Loading Finova Personal Wealth OS"
+        aria-label="Memuat Finova"
         :data-paused="isTabHidden ? '' : undefined"
         class="finova-splash-overlay fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-between overflow-hidden bg-[#060b18] px-6 py-10 text-white select-none sm:py-14"
         @click="dismissSplash"
@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
             <span
                 class="text-[11px] font-medium tracking-[0.2em] text-blue-200/80 uppercase"
             >
-                Wealth OS
+                Keuangan Pribadi
             </span>
         </div>
 
@@ -179,7 +179,7 @@ onBeforeUnmount(() => {
                 <p
                     class="splash-tagline mt-2.5 text-xs font-medium tracking-[0.18em] text-blue-200/75 uppercase sm:text-sm"
                 >
-                    Personal Wealth &amp; Finance OS
+                    Asisten Keuangan &amp; Kekayaan Pribadi
                 </p>
             </div>
         </div>
@@ -199,8 +199,11 @@ onBeforeUnmount(() => {
             <div
                 class="splash-footer flex items-center gap-1.5 text-[11px] font-medium text-slate-400"
             >
-                <ShieldCheck class="size-3.5 text-blue-400" />
-                <span>256-Bit Encrypted • Tap anywhere to continue</span>
+                <ShieldCheck
+                    class="size-3.5 text-blue-400"
+                    aria-hidden="true"
+                />
+                <span>Enkripsi 256-Bit • Ketuk di mana saja untuk lanjut</span>
             </div>
         </div>
     </div>
