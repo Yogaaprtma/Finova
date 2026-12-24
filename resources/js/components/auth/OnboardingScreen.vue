@@ -35,24 +35,24 @@ const emit = defineEmits<{
 const slides: OnboardingSlide[] = [
     {
         id: 'wealth',
-        badge: 'Unified Wealth OS',
-        title: 'All Your Assets in One Clear View',
+        badge: 'Satu Dashboard Kekayaan',
+        title: 'Semua Aset Anda dalam Satu Tampilan',
         description:
-            'Track cash, bank accounts, e-wallets, stocks, mutual funds, and crypto together in one real-time net worth dashboard.',
+            'Pantau kas, rekening bank, e-wallet, saham, reksa dana, emas, dan kripto bersamaan dalam satu dashboard kekayaan bersih.',
     },
     {
         id: 'ledger',
-        badge: 'Fast & Accurate Ledger',
-        title: 'Record Daily Flows in Under 10 Seconds',
+        badge: 'Pencatatan Cepat & Akurat',
+        title: 'Catat Transaksi Kurang dari 10 Detik',
         description:
-            'Log income, expenses, and inter-account transfers effortlessly—backed by automated double-entry accounting precision.',
+            'Catat pemasukan, pengeluaran, transfer antar rekening, hingga scan struk dengan AI — didukung pembukuan berpasangan yang presisi.',
     },
     {
         id: 'security',
-        badge: 'Insights & Bank-Grade Privacy',
-        title: 'Smarter Decisions, Protected by Design',
+        badge: 'Insight & Privasi Terjaga',
+        title: 'Keputusan Lebih Cerdas, Data Selalu Aman',
         description:
-            'Visualize monthly cash flow and asset allocation while keeping your financial records secured with 256-bit encryption and passkeys.',
+            'Pantau arus kas bulanan, anggaran, dan target tabungan sambil menjaga keamanan data Anda dengan enkripsi 256-bit, 2FA, dan passkey.',
     },
 ];
 
@@ -163,7 +163,7 @@ onBeforeUnmount(() => {
     <div
         ref="overlayRef"
         role="region"
-        aria-label="Finova Onboarding Introduction"
+        aria-label="Pengenalan Finova"
         class="finova-onboarding-overlay fixed inset-0 z-40 flex min-h-svh w-full flex-col justify-between overflow-hidden bg-background text-foreground select-none"
     >
         <!-- Decorative Ambient Background -->
@@ -201,7 +201,7 @@ onBeforeUnmount(() => {
                 class="cursor-pointer rounded-full border border-border/70 bg-card/70 px-4 py-1.5 text-xs font-semibold text-muted-foreground backdrop-blur-md transition-all hover:border-blue-500/30 hover:text-foreground active:scale-95"
                 @click="finishOnboarding()"
             >
-                Skip
+                Lewati
             </button>
         </header>
 
@@ -236,8 +236,11 @@ onBeforeUnmount(() => {
                             <div
                                 class="onboarding-float-slow absolute -top-3 -right-2 z-20 flex items-center gap-1.5 rounded-2xl border border-emerald-500/25 bg-white/90 px-3 py-1.5 text-xs font-semibold text-emerald-600 shadow-lg backdrop-blur-md dark:bg-slate-900/90 dark:text-emerald-400"
                             >
-                                <TrendingUp class="size-3.5" />
-                                <span>+12.4% MTD</span>
+                                <TrendingUp
+                                    class="size-3.5"
+                                    aria-hidden="true"
+                                />
+                                <span>+12,4% Bln Ini</span>
                             </div>
 
                             <!-- Main Net Worth Glass Card -->
@@ -248,12 +251,12 @@ onBeforeUnmount(() => {
                                     <span
                                         class="text-xs font-medium text-muted-foreground"
                                     >
-                                        Total Net Worth
+                                        Total Kekayaan Bersih
                                     </span>
                                     <span
                                         class="inline-flex items-center gap-1 rounded-full bg-blue-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-blue-600 dark:text-blue-400"
                                     >
-                                        IDR • Live
+                                        IDR • Langsung
                                     </span>
                                 </div>
 
@@ -296,7 +299,7 @@ onBeforeUnmount(() => {
                                         <p
                                             class="mt-1.5 text-[10px] font-medium text-muted-foreground"
                                         >
-                                            Invest
+                                            Investasi
                                         </p>
                                         <p class="text-xs font-bold">35%</p>
                                     </div>
@@ -309,7 +312,7 @@ onBeforeUnmount(() => {
                                         <p
                                             class="mt-1.5 text-[10px] font-medium text-muted-foreground"
                                         >
-                                            Wallet
+                                            E-Wallet
                                         </p>
                                         <p class="text-xs font-bold">20%</p>
                                     </div>
@@ -326,8 +329,8 @@ onBeforeUnmount(() => {
                             <div
                                 class="onboarding-float-slow absolute -top-3 right-0 z-20 flex items-center gap-1.5 rounded-2xl border border-amber-500/25 bg-white/90 px-3 py-1.5 text-xs font-semibold text-amber-600 shadow-lg backdrop-blur-md dark:bg-slate-900/90 dark:text-amber-400"
                             >
-                                <Zap class="size-3.5" />
-                                <span>&lt; 10s Quick Log</span>
+                                <Zap class="size-3.5" aria-hidden="true" />
+                                <span>&lt; 10 dtk Catat Cepat</span>
                             </div>
 
                             <!-- Ledger Card -->
@@ -338,13 +341,16 @@ onBeforeUnmount(() => {
                                     <span
                                         class="text-xs font-semibold text-foreground"
                                     >
-                                        Double-Entry Journal
+                                        Jurnal Berpasangan
                                     </span>
                                     <span
                                         class="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
                                     >
-                                        <CheckCircle2 class="size-3.5" />
-                                        Balanced
+                                        <CheckCircle2
+                                            class="size-3.5"
+                                            aria-hidden="true"
+                                        />
+                                        Seimbang
                                     </span>
                                 </div>
 
@@ -356,16 +362,19 @@ onBeforeUnmount(() => {
                                         <div
                                             class="flex size-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                                         >
-                                            <TrendingUp class="size-4" />
+                                            <TrendingUp
+                                                class="size-4"
+                                                aria-hidden="true"
+                                            />
                                         </div>
                                         <div>
                                             <p class="text-xs font-semibold">
-                                                Monthly Salary
+                                                Gaji Bulanan
                                             </p>
                                             <p
                                                 class="text-[10px] text-muted-foreground"
                                             >
-                                                BCA Main • Income
+                                                BCA Utama • Pemasukan
                                             </p>
                                         </div>
                                     </div>
@@ -384,16 +393,19 @@ onBeforeUnmount(() => {
                                         <div
                                             class="flex size-8 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400"
                                         >
-                                            <ArrowLeftRight class="size-4" />
+                                            <ArrowLeftRight
+                                                class="size-4"
+                                                aria-hidden="true"
+                                            />
                                         </div>
                                         <div>
                                             <p class="text-xs font-semibold">
-                                                Auto-Invest Mutual Fund
+                                                Investasi Reksa Dana
                                             </p>
                                             <p
                                                 class="text-[10px] text-muted-foreground"
                                             >
-                                                BCA → Bibit Portfolio
+                                                BCA → Portofolio Bibit
                                             </p>
                                         </div>
                                     </div>
@@ -408,9 +420,9 @@ onBeforeUnmount(() => {
                                 <div
                                     class="flex items-center justify-between border-t border-border/60 pt-2.5 text-[11px] text-muted-foreground"
                                 >
-                                    <span>Debit = Credit Integrity</span>
+                                    <span>Integritas Debit = Kredit</span>
                                     <span class="font-semibold text-foreground">
-                                        100% Verified
+                                        100% Terverifikasi
                                     </span>
                                 </div>
                             </div>
@@ -422,8 +434,8 @@ onBeforeUnmount(() => {
                             <div
                                 class="onboarding-float-slow absolute -top-3 -right-1 z-20 flex items-center gap-1.5 rounded-2xl border border-blue-500/25 bg-white/90 px-3 py-1.5 text-xs font-semibold text-blue-600 shadow-lg backdrop-blur-md dark:bg-slate-900/90 dark:text-blue-400"
                             >
-                                <Lock class="size-3.5" />
-                                <span>Passkey &amp; OAuth Ready</span>
+                                <Lock class="size-3.5" aria-hidden="true" />
+                                <span>Mendukung Passkey &amp; 2FA</span>
                             </div>
 
                             <!-- Analytics & Security Card -->
@@ -434,15 +446,16 @@ onBeforeUnmount(() => {
                                     <div class="flex items-center gap-2">
                                         <PieChart
                                             class="size-4 text-blue-600 dark:text-blue-400"
+                                            aria-hidden="true"
                                         />
                                         <span class="text-xs font-semibold">
-                                            Cash Flow &amp; Savings
+                                            Arus Kas &amp; Tabungan
                                         </span>
                                     </div>
                                     <span
                                         class="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400"
                                     >
-                                        38% Saved
+                                        38% Ditabung
                                     </span>
                                 </div>
 
@@ -469,7 +482,7 @@ onBeforeUnmount(() => {
                                         />
                                         <span
                                             class="text-[9px] text-muted-foreground"
-                                            >Aug</span
+                                            >Agu</span
                                         >
                                     </div>
                                     <div
@@ -491,7 +504,7 @@ onBeforeUnmount(() => {
                                         />
                                         <span
                                             class="text-[9px] font-semibold text-foreground"
-                                            >Oct</span
+                                            >Okt</span
                                         >
                                     </div>
                                 </div>
@@ -502,12 +515,13 @@ onBeforeUnmount(() => {
                                 >
                                     <ShieldCheck
                                         class="size-4 shrink-0 text-blue-600 dark:text-blue-400"
+                                        aria-hidden="true"
                                     />
                                     <span
                                         class="text-[11px] font-medium text-foreground/90"
                                     >
-                                        256-Bit Bank-Grade Security • Zero Data
-                                        Selling
+                                        Keamanan 256-Bit • Data Tidak Pernah
+                                        Dijual
                                     </span>
                                 </div>
                             </div>
@@ -544,7 +558,7 @@ onBeforeUnmount(() => {
             <!-- Interactive Pill Pagination Dots -->
             <div
                 role="tablist"
-                aria-label="Onboarding slides"
+                aria-label="Slide pengenalan"
                 class="flex items-center justify-center gap-2"
             >
                 <button
@@ -553,7 +567,7 @@ onBeforeUnmount(() => {
                     type="button"
                     role="tab"
                     :aria-selected="activeIndex === index"
-                    :aria-label="`Go to slide ${index + 1}: ${slide.title}`"
+                    :aria-label="`Buka slide ${index + 1}: ${slide.title}`"
                     :class="[
                         'h-2 cursor-pointer rounded-full transition-all duration-300',
                         activeIndex === index
@@ -564,15 +578,15 @@ onBeforeUnmount(() => {
                 />
             </div>
 
-            <!-- Primary Action Button (Next / Get Started) -->
+            <!-- Primary Action Button (Lanjut / Mulai Sekarang) -->
             <div class="flex w-full flex-col gap-2.5">
                 <Button
                     type="button"
                     class="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-0 bg-blue-600 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition-all duration-200 hover:bg-blue-500 hover:shadow-blue-500/40 active:scale-[0.99]"
                     @click="handlePrimaryAction"
                 >
-                    <span>{{ isLastSlide ? 'Get Started' : 'Next' }}</span>
-                    <ArrowRight class="size-4" />
+                    <span>{{ isLastSlide ? 'Mulai Sekarang' : 'Lanjut' }}</span>
+                    <ArrowRight class="size-4" aria-hidden="true" />
                 </Button>
 
                 <button
@@ -581,11 +595,11 @@ onBeforeUnmount(() => {
                     class="cursor-pointer py-1 text-center text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                     @click="finishOnboarding('register')"
                 >
-                    New to Finova?
+                    Baru di Finova?
                     <span
                         class="ml-0.5 font-semibold text-blue-600 dark:text-blue-400"
                     >
-                        Create free account
+                        Buat akun gratis
                     </span>
                 </button>
             </div>
