@@ -31,22 +31,24 @@ defineExpose({
         <Lock
             v-if="showLockIcon"
             class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
         />
         <Input
             ref="inputRef"
             :type="showPassword ? 'text' : 'password'"
-            :class="cn(showLockIcon ? 'pl-10' : '', 'pr-10', props.class)"
+            :class="cn(showLockIcon ? 'pl-10' : '', 'pr-11', props.class)"
             v-bind="$attrs"
         />
         <button
             type="button"
+            class="absolute inset-y-0 right-0 flex min-w-10 cursor-pointer items-center justify-center rounded-r-md px-3 text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+            :aria-label="
+                showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'
+            "
             @click="showPassword = !showPassword"
-            class="absolute inset-y-0 right-0 flex cursor-pointer items-center rounded-r-md px-3.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none"
-            :aria-label="showPassword ? 'Hide password' : 'Show password'"
-            :tabindex="-1"
         >
-            <EyeOff v-if="showPassword" class="size-4" />
-            <Eye v-else class="size-4" />
+            <EyeOff v-if="showPassword" class="size-4" aria-hidden="true" />
+            <Eye v-else class="size-4" aria-hidden="true" />
         </button>
     </div>
 </template>
