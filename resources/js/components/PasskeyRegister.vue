@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { usePasskeyRegister } from '@laravel/passkeys/vue';
+import { Loader2, Plus } from '@lucide/vue';
 import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,10 @@ const emit = defineEmits<{
 }>();
 
 const getDefaultPasskeyName = () => {
+    if (typeof navigator === 'undefined') {
+        return '';
+    }
+
     const ua = navigator.userAgent;
 
     const browser = [
@@ -29,7 +34,7 @@ const getDefaultPasskeyName = () => {
         { pattern: /Windows/, name: 'Windows' },
     ].find(({ pattern }) => pattern.test(ua))?.name;
 
-    return [browser, os].filter(Boolean).join(' on ') || '';
+    return [browser, os].filter(Boolean).join(' di ') || '';
 };
 
 const name = ref(getDefaultPasskeyName());
@@ -37,7 +42,7 @@ const showForm = ref(false);
 
 const { register, isLoading, error, isSupported } = usePasskeyRegister({
     onSuccess: () => {
-        name.value = '';
+        name.value = getDefaultPasskeyName();
         showForm.value = false;
         emit('success');
     },
@@ -55,47 +60,71 @@ const handleSubmit = async (event: Event) => {
 
 const handleCancel = () => {
     showForm.value = false;
-    name.value = '';
+    name.value = getDefaultPasskeyName();
 };
 </script>
 
 <template>
     <div v-if="!isSupported" class="text-sm text-muted-foreground">
-        Passkeys are not supported in this browser.
+        Passkey belum didukung pada peramban ini.
     </div>
 
-    <Button v-else-if="!showForm" variant="outline" @click="showForm = true">
-        Add passkey
+    <Button
+        v-else-if="!showForm"
+        variant="outline"
+        class="min-h-11 w-full gap-1.5 sm:min-h-10 sm:w-auto"
+        @click="showForm = true"
+    >
+        <Plus class="size-4" aria-hidden="true" />
+        Tambah Passkey
     </Button>
 
     <form
         v-else
+        class="space-y-4 rounded-xl border bg-background p-4"
         @submit="handleSubmit"
-        class="space-y-4 rounded-lg border border-border bg-muted/50 p-4"
     >
-        <div class="grid gap-2">
-            <Label for="passkey-name">Passkey name</Label>
+        <div class="space-y-1.5">
+            <Label for="passkey-name" class="text-sm font-medium">
+                Nama Perangkat / Passkey
+            </Label>
             <Input
                 id="passkey-name"
-                type="text"
                 v-model="name"
-                placeholder="e.g., MacBook Pro, iPhone"
-                class="mt-1 block w-full border-foreground/20"
+                type="text"
+                placeholder="cth. MacBook Pro, iPhone 16"
+                class="min-h-11 text-base sm:min-h-10 sm:text-sm"
                 autofocus
             />
             <p class="text-xs text-muted-foreground">
-                A name helps you identify this passkey later.
+                Nama ini membantu Anda mengenali perangkat yang terdaftar.
             </p>
         </div>
 
         <InputError v-if="error" :message="error" />
 
-        <div class="flex gap-2">
-            <Button type="submit" :disabled="isLoading || !name.trim()">
-                {{ isLoading ? 'Registering...' : 'Register passkey' }}
+        <div
+            class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-start"
+        >
+            <Button
+                type="button"
+                variant="outline"
+                class="min-h-11 w-full sm:min-h-10 sm:w-auto"
+                @click="handleCancel"
+            >
+                Batal
             </Button>
-            <Button type="button" variant="ghost" @click="handleCancel">
-                Cancel
+            <Button
+                type="submit"
+                :disabled="isLoading || !name.trim()"
+                class="min-h-11 w-full gap-1.5 sm:min-h-10 sm:w-auto"
+            >
+                <Loader2
+                    v-if="isLoading"
+                    class="size-4 animate-spin"
+                    aria-hidden="true"
+                />
+                {{ isLoading ? 'Mendaftarkan...' : 'Daftarkan Passkey' }}
             </Button>
         </div>
     </form>
