@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { KeyRound, Trash2 } from '@lucide/vue';
+import { KeyRound, Loader2, Trash2 } from '@lucide/vue';
 import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -8,6 +8,7 @@ import {
     DialogContent,
     DialogDescription,
     DialogFooter,
+    DialogHeader,
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
@@ -32,28 +33,31 @@ const handleDelete = () => {
 </script>
 
 <template>
-    <div class="flex items-center justify-between border-b p-4 last:border-b-0">
-        <div class="flex items-center gap-4">
+    <div class="flex items-center justify-between gap-3 p-3.5 sm:p-4">
+        <div class="flex min-w-0 items-center gap-3">
             <div
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted"
+                class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                aria-hidden="true"
             >
-                <KeyRound class="h-5 w-5 text-muted-foreground" />
+                <KeyRound class="size-4.5" />
             </div>
-            <div class="space-y-1">
-                <div class="flex items-center gap-2.5">
-                    <p class="font-medium tracking-tight">{{ passkey.name }}</p>
+            <div class="min-w-0 space-y-0.5">
+                <div class="flex flex-wrap items-center gap-2">
+                    <p class="truncate text-sm font-semibold text-foreground">
+                        {{ passkey.name }}
+                    </p>
                     <span
                         v-if="passkey.authenticator"
-                        class="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase ring-1 ring-border ring-inset"
+                        class="inline-flex items-center rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground uppercase"
                     >
                         {{ passkey.authenticator }}
                     </span>
                 </div>
-                <p class="text-sm text-muted-foreground">
-                    Added {{ passkey.created_at_diff }}
+                <p class="text-xs text-muted-foreground">
+                    Ditambahkan {{ passkey.created_at_diff }}
                     <template v-if="passkey.last_used_at_diff">
-                        <span class="mx-1 text-muted-foreground/50">/</span>
-                        Last used {{ passkey.last_used_at_diff }}
+                        <span class="mx-1">·</span>
+                        Terakhir dipakai {{ passkey.last_used_at_diff }}
                     </template>
                 </p>
             </div>
@@ -64,29 +68,43 @@ const handleDelete = () => {
                 <Button
                     variant="ghost"
                     size="sm"
-                    class="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    :aria-label="`Hapus passkey ${passkey.name}`"
+                    class="size-10 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:size-9"
                 >
-                    <Trash2 class="h-4 w-4" />
-                    <span class="sr-only">Remove</span>
+                    <Trash2 class="size-4" aria-hidden="true" />
                 </Button>
             </DialogTrigger>
 
-            <DialogContent>
-                <DialogTitle>Remove passkey</DialogTitle>
-                <DialogDescription>
-                    Are you sure you want to remove the "{{ passkey.name }}"
-                    passkey? You will no longer be able to use it to sign in.
-                </DialogDescription>
-                <DialogFooter class="gap-2">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Hapus passkey?</DialogTitle>
+                    <DialogDescription class="text-pretty">
+                        Yakin ingin menghapus passkey "{{ passkey.name }}"? Anda
+                        tidak akan dapat menggunakannya lagi untuk masuk ke akun
+                        ini.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
                     <DialogClose as-child>
-                        <Button variant="secondary">Cancel</Button>
+                        <Button
+                            variant="outline"
+                            class="min-h-11 w-full sm:min-h-10 sm:w-auto"
+                        >
+                            Batal
+                        </Button>
                     </DialogClose>
                     <Button
                         variant="destructive"
                         :disabled="isDeleting"
+                        class="min-h-11 w-full gap-2 sm:min-h-10 sm:w-auto"
                         @click="handleDelete"
                     >
-                        {{ isDeleting ? 'Removing...' : 'Remove passkey' }}
+                        <Loader2
+                            v-if="isDeleting"
+                            class="size-4 animate-spin"
+                            aria-hidden="true"
+                        />
+                        {{ isDeleting ? 'Menghapus...' : 'Hapus Passkey' }}
                     </Button>
                 </DialogFooter>
             </DialogContent>
