@@ -66,11 +66,7 @@ const cleanParseDecimal = (
 
         if (parts.length > 2) {
             s = s.replace(/,/g, '');
-        } else if (
-            parts[1].length === 3 &&
-            parts[0].length <= 3 &&
-            parseInt(parts[0], 10) < 1000
-        ) {
+        } else if (parts[1].length === 3 && /^[1-9]\d{0,2}$/.test(parts[0])) {
             s = s.replace(',', '');
         } else {
             s = s.replace(',', '.');
@@ -80,11 +76,7 @@ const cleanParseDecimal = (
 
         if (parts.length > 2) {
             s = s.replace(/\./g, '');
-        } else if (
-            parts[1].length === 3 &&
-            parts[0].length <= 3 &&
-            parseInt(parts[0], 10) < 1000
-        ) {
+        } else if (parts[1].length === 3 && /^[1-9]\d{0,2}$/.test(parts[0])) {
             s = s.replace('.', '');
         }
     }
@@ -147,9 +139,16 @@ const onFocus = () => {
     if (
         props.allowDecimal &&
         props.modelValue !== null &&
-        props.modelValue !== undefined
+        props.modelValue !== undefined &&
+        props.modelValue !== ''
     ) {
-        displayValue.value = String(props.modelValue);
+        const num =
+            typeof props.modelValue === 'number'
+                ? props.modelValue
+                : cleanParseDecimal(props.modelValue);
+
+        displayValue.value =
+            num !== null && !isNaN(num) ? String(num).replace('.', ',') : '';
     }
 };
 
@@ -166,13 +165,16 @@ const onInput = (event: Event) => {
 
         if (!rawDigits) {
             displayValue.value = '';
+            input.value = '';
             emit('update:modelValue', null);
 
             return;
         }
 
         const numericValue = parseInt(rawDigits, 10);
-        displayValue.value = formatNumber(numericValue);
+        const formatted = formatNumber(numericValue);
+        displayValue.value = formatted;
+        input.value = formatted;
         emit('update:modelValue', numericValue);
 
         return;
