@@ -6,11 +6,13 @@ use App\Enums\AssetType;
 use App\Models\Account;
 use App\Models\AssetAccount;
 use App\Services\AssetService;
+use App\Services\MarketData\MarketPriceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AssetController extends Controller
 {
@@ -148,6 +150,9 @@ class AssetController extends Controller
             'platform' => ['nullable', 'string', 'max:100'],
             'ticker' => ['nullable', 'string', 'max:20'],
             'currency' => ['nullable', 'string', 'size:3'],
+            'quantity' => ['nullable', 'numeric', 'min:0'],
+            'avg_purchase_price' => ['nullable', 'numeric', 'min:0'],
+            'current_price' => ['nullable', 'numeric', 'min:0'],
             'manual_value' => ['nullable', 'numeric', 'min:0'],
             'is_active' => ['boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
@@ -176,6 +181,160 @@ class AssetController extends Controller
         $this->assetService->updateCurrentPrice($asset, (float) $validated['current_price']);
 
         return back()->with('status', 'Market price updated successfully.');
+    }
+
+    /**
+     * Automatically fetch & sync latest market price for a single asset.
+     */
+    public function syncPrice(Request $request, string $id, MarketPriceService $marketPriceService): RedirectResponse
+    {
+        $asset = AssetAccount::where('id', $id)
+            ->where('user_id', $request->user()->id)
+            ->firstOrFail();
+
+        $result = $marketPriceService->syncAsset($asset);
+
+        $sourceLabel = match ($result['source']) {
+            'indodax' => 'Indodax',
+            'coingecko' => 'CoinGecko',
+            'yahoo' => 'Yahoo Finance',
+            default => (string) ($result['source'] ?? ''),
+        };
+
+        if ($result['status'] === 'updated') {
+            $formattedPrice = number_format((float) $result['price'], 0, ',', '.');
+            $message = "Harga {$asset->ticker} diperbarui menjadi Rp {$formattedPrice} ({$sourceLabel}).";
+            Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+            return back()->with('status', $message);
+        }
+
+        if ($result['status'] === 'skipped') {
+            $message = (string) ($result['reason'] ?? 'Aset ini menggunakan pembaruan harga manual.');
+            Inertia::flash('toast', ['type' => 'info', 'message' => $message]);
+
+            return back()->with('status', $message);
+        }
+
+        $message = "Gagal mengambil harga {$asset->ticker}. Harga sebelumnya tetap dipertahankan.";
+        Inertia::flash('toast', ['type' => 'warning', 'message' => $message]);
+
+        return back()->with('status', $message);
+    }
+
+    /**
+     * Automatically fetch & sync latest market prices for all eligible assets in user's portfolio.
+     */
+    public function syncPrices(Request $request, MarketPriceService $marketPriceService): RedirectResponse
+    {
+        $summary = $marketPriceService->syncPortfolioForUser($request->user()->id);
+
+        if ($summary['eligible'] === 0) {
+            $message = 'Tidak ada aset kripto/saham berticker yang dapat disinkronkan otomatis.';
+            Inertia::flash('toast', ['type' => 'info', 'message' => $message]);
+
+            return back()->with('status', $message);
+        }
+
+        if ($summary['updated'] > 0 && $summary['failed'] === 0) {
+            $message = "{$summary['updated']} harga aset berhasil diperbarui otomatis.";
+            Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+            return back()->with('status', $message);
+        }
+
+        if ($summary['updated'] > 0) {
+            $message = "{$summary['updated']} harga aset diperbarui, {$summary['failed']} gagal diambil.";
+            Inertia::flash('toast', ['type' => 'warning', 'message' => $message]);
+
+            return back()->with('status', $message);
+        }
+
+        $message = "Gagal mengambil harga pasar untuk {$summary['failed']} aset. Coba lagi nanti atau perbarui manual.";
+        Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
+
+        return back()->with('status', $message);
+    }
+
+    /**
+     * Export user's portfolio assets as UTF-8 BOM CSV.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $userTimezone = $request->user()->timezone ?: config('app.timezone', 'Asia/Jakarta');
+
+        $assets = AssetAccount::where('user_id', $request->user()->id)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+
+        $filename = 'finova-portofolio-'.now($userTimezone)->format('Y-m-d').'.csv';
+
+        $sanitize = static function (?string $value): string {
+            $str = (string) ($value ?? '');
+            if ($str !== '' && in_array($str[0], ['=', '+', '-', '@'], true)) {
+                return "'".$str;
+            }
+
+            return $str;
+        };
+
+        return response()->streamDownload(function () use ($assets, $sanitize, $userTimezone) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'Nama',
+                'Jenis',
+                'Platform',
+                'Ticker',
+                'Mata Uang',
+                'Jumlah',
+                'Harga Rata-rata',
+                'Harga Saat Ini',
+                'Nilai Saat Ini (IDR)',
+                'Modal Dasar (IDR)',
+                'Untung/Rugi (IDR)',
+                'Untung/Rugi (%)',
+                'Pembaruan Terakhir',
+                'Status',
+                'Catatan',
+            ]);
+
+            foreach ($assets as $asset) {
+                $typeLabel = match ($asset->type) {
+                    AssetType::STOCK => 'Saham',
+                    AssetType::MUTUAL_FUND => 'Reksa Dana',
+                    AssetType::CRYPTO => 'Kripto',
+                    AssetType::GOLD => 'Emas & Logam Mulia',
+                    AssetType::OTHER_INVESTMENT => 'Investasi Lainnya',
+                    AssetType::PROPERTY => 'Properti',
+                    AssetType::VEHICLE => 'Kendaraan',
+                    AssetType::OTHER_ASSET => 'Aset Lainnya',
+                };
+
+                fputcsv($out, [
+                    $sanitize($asset->name),
+                    $typeLabel,
+                    $sanitize($asset->platform),
+                    $sanitize($asset->ticker),
+                    $asset->currency ?: 'IDR',
+                    $asset->isManualValued() ? '1' : (rtrim(rtrim((string) $asset->quantity, '0'), '.') ?: '0'),
+                    $asset->isManualValued() ? (int) $asset->cost_basis : (float) $asset->avg_purchase_price,
+                    $asset->isManualValued() ? (int) $asset->manual_value : (float) $asset->current_price,
+                    (int) $asset->current_value,
+                    (int) $asset->cost_basis,
+                    (int) $asset->unrealized_pnl,
+                    (float) $asset->unrealized_pnl_percentage,
+                    $asset->last_price_update?->copy()->setTimezone($userTimezone)->format('Y-m-d H:i') ?? '',
+                    $asset->is_active ? 'Aktif' : 'Nonaktif',
+                    $sanitize($asset->notes),
+                ]);
+            }
+
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     /**
