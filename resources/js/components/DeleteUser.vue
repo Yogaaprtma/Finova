@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Form } from '@inertiajs/vue3';
-import { Loader2 } from '@lucide/vue';
+import { Loader2, Trash2 } from '@lucide/vue';
 import { useTemplateRef } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import InputError from '@/components/InputError.vue';
@@ -23,30 +23,44 @@ const passwordInput = useTemplateRef('passwordInput');
 
 <template>
     <section
-        class="rounded-xl border border-destructive/30 bg-card text-card-foreground"
+        aria-labelledby="delete-account-heading"
+        class="overflow-hidden rounded-xl border border-destructive/30 bg-card text-card-foreground"
     >
         <div
-            class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-6"
+            class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-6"
         >
-            <div class="min-w-0">
-                <h3 class="text-base font-semibold tracking-tight">
-                    Delete account
-                </h3>
-                <p class="mt-1 text-sm text-muted-foreground sm:max-w-md">
-                    Permanently delete your account and all financial records,
-                    including transactions, accounts, and budgets. This can’t
-                    be undone.
-                </p>
+            <div class="flex min-w-0 items-start gap-3">
+                <span
+                    class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-destructive/10 text-destructive"
+                    aria-hidden="true"
+                >
+                    <Trash2 class="size-4.5" />
+                </span>
+                <div class="min-w-0">
+                    <h2
+                        id="delete-account-heading"
+                        class="text-base font-semibold tracking-tight"
+                    >
+                        Hapus Akun
+                    </h2>
+                    <p
+                        class="mt-0.5 text-xs text-pretty text-muted-foreground sm:max-w-lg sm:text-sm"
+                    >
+                        Hapus akun Anda beserta seluruh catatan keuangan —
+                        termasuk rekening, transaksi, aset, utang, dan anggaran
+                        — secara permanen. Tindakan ini tidak dapat dibatalkan.
+                    </p>
+                </div>
             </div>
 
             <Dialog>
                 <DialogTrigger as-child>
                     <Button
                         variant="destructive"
-                        class="h-11 w-full shrink-0 text-sm font-medium sm:h-10 sm:w-auto"
+                        class="min-h-11 w-full shrink-0 text-sm font-medium sm:min-h-10 sm:w-auto"
                         data-test="delete-user-button"
                     >
-                        Delete account
+                        Hapus Akun
                     </Button>
                 </DialogTrigger>
 
@@ -54,49 +68,47 @@ const passwordInput = useTemplateRef('passwordInput');
                     <Form
                         v-bind="ProfileController.destroy.form()"
                         reset-on-success
-                        @error="() => passwordInput?.focus()"
                         :options="{
                             preserveScroll: true,
                         }"
                         class="space-y-5"
                         v-slot="{ errors, processing, reset, clearErrors }"
+                        @error="() => passwordInput?.focus()"
                     >
-                        <DialogHeader class="space-y-2">
+                        <DialogHeader class="space-y-1.5">
                             <DialogTitle class="text-lg font-semibold">
-                                Delete your account?
+                                Hapus akun Anda secara permanen?
                             </DialogTitle>
                             <DialogDescription
-                                class="text-sm text-muted-foreground"
+                                class="text-sm text-pretty text-muted-foreground"
                             >
-                                All of your financial records and data will be
-                                permanently deleted. Enter your password to
-                                confirm.
+                                Seluruh data dan riwayat keuangan Anda akan
+                                dihapus permanen dan tidak bisa dipulihkan.
+                                Masukkan kata sandi untuk konfirmasi.
                             </DialogDescription>
                         </DialogHeader>
 
-                        <div class="space-y-2">
+                        <div class="space-y-1.5">
                             <Label for="password" class="text-sm font-medium">
-                                Password
+                                Kata Sandi
                             </Label>
                             <PasswordInput
                                 id="password"
-                                name="password"
                                 ref="passwordInput"
-                                placeholder="Enter your password"
+                                name="password"
+                                placeholder="Masukkan kata sandi Anda"
                                 autocomplete="current-password"
-                                class="h-11 text-base md:h-10 md:text-sm"
+                                class="min-h-11 text-base sm:min-h-10 sm:text-sm"
                             />
                             <InputError :message="errors.password" />
                         </div>
 
-                        <DialogFooter
-                            class="flex-col-reverse gap-2 sm:flex-row sm:justify-end"
-                        >
+                        <DialogFooter>
                             <DialogClose as-child>
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    class="h-11 w-full text-sm sm:h-10 sm:w-auto"
+                                    class="min-h-11 w-full text-sm sm:min-h-10 sm:w-auto"
                                     @click="
                                         () => {
                                             clearErrors();
@@ -104,22 +116,23 @@ const passwordInput = useTemplateRef('passwordInput');
                                         }
                                     "
                                 >
-                                    Cancel
+                                    Batal
                                 </Button>
                             </DialogClose>
 
                             <Button
                                 type="submit"
                                 variant="destructive"
-                                class="h-11 w-full gap-2 text-sm sm:h-10 sm:w-auto"
+                                class="min-h-11 w-full gap-2 text-sm sm:min-h-10 sm:w-auto"
                                 :disabled="processing"
                                 data-test="confirm-delete-user-button"
                             >
                                 <Loader2
                                     v-if="processing"
                                     class="size-4 animate-spin"
+                                    aria-hidden="true"
                                 />
-                                Delete account
+                                Hapus Permanen
                             </Button>
                         </DialogFooter>
                     </Form>
