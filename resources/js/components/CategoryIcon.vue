@@ -2,27 +2,40 @@
 import {
     ArrowRightLeft,
     Banknote,
-    Gift,
-    TrendingUp,
-    PlusCircle,
-    Utensils,
-    Car,
-    ShoppingBag,
-    Zap,
-    Tv,
-    Heart,
     Book,
-    Smile,
-    MinusCircle,
-    Tag,
-    Circle,
-    Home,
-    Plane,
     Briefcase,
-    GraduationCap,
-    Smartphone,
+    Car,
+    Circle,
+    Coffee,
+    CreditCard,
+    Dumbbell,
+    Film,
+    Fuel,
     Gamepad2,
+    Gift,
+    GraduationCap,
+    Heart,
+    Home,
+    MinusCircle,
+    Music,
+    PiggyBank,
+    Plane,
+    PlusCircle,
+    Receipt,
+    Shirt,
+    ShoppingBag,
+    Smartphone,
+    Smile,
+    Stethoscope,
+    Tag,
+    TrendingUp,
+    Tv,
+    Utensils,
+    Wallet,
+    Wrench,
+    Zap,
 } from '@lucide/vue';
+import type { Component } from 'vue';
 import { computed } from 'vue';
 
 const props = defineProps<{
@@ -30,46 +43,67 @@ const props = defineProps<{
     className?: string;
 }>();
 
-const LUCIDE_ICONS: Record<string, any> = {
+const LUCIDE_ICONS: Record<string, Component> = {
     'arrow-right-left': ArrowRightLeft,
     banknote: Banknote,
-    gift: Gift,
-    'trending-up': TrendingUp,
-    'plus-circle': PlusCircle,
-    utensils: Utensils,
-    car: Car,
-    'shopping-bag': ShoppingBag,
-    zap: Zap,
-    tv: Tv,
-    heart: Heart,
     book: Book,
-    smile: Smile,
-    'minus-circle': MinusCircle,
-    tag: Tag,
-    circle: Circle,
-    home: Home,
-    plane: Plane,
     briefcase: Briefcase,
-    'graduation-cap': GraduationCap,
-    smartphone: Smartphone,
+    car: Car,
+    circle: Circle,
+    coffee: Coffee,
+    'credit-card': CreditCard,
+    dumbbell: Dumbbell,
+    film: Film,
+    fuel: Fuel,
     'gamepad-2': Gamepad2,
+    gift: Gift,
+    'graduation-cap': GraduationCap,
+    heart: Heart,
+    home: Home,
+    'minus-circle': MinusCircle,
+    music: Music,
+    'piggy-bank': PiggyBank,
+    plane: Plane,
+    'plus-circle': PlusCircle,
+    receipt: Receipt,
+    shirt: Shirt,
+    'shopping-bag': ShoppingBag,
+    smartphone: Smartphone,
+    smile: Smile,
+    stethoscope: Stethoscope,
+    tag: Tag,
+    'trending-up': TrendingUp,
+    tv: Tv,
+    utensils: Utensils,
+    wallet: Wallet,
+    wrench: Wrench,
+    zap: Zap,
 };
 
-const isLucide = computed(() => {
-    return props.icon && Boolean(LUCIDE_ICONS[props.icon.toLowerCase()]);
-});
+const normalizedIcon = computed(() => props.icon?.trim().toLowerCase() ?? '');
 
-const lucideComponent = computed(() => {
-    return props.icon ? LUCIDE_ICONS[props.icon.toLowerCase()] : Tag;
-});
+const isLucide = computed(() =>
+    Boolean(normalizedIcon.value && LUCIDE_ICONS[normalizedIcon.value]),
+);
+
+const lucideComponent = computed<Component>(
+    () => LUCIDE_ICONS[normalizedIcon.value] ?? Tag,
+);
 </script>
 
 <template>
     <component
         :is="lucideComponent"
         v-if="isLucide"
-        :class="className || 'h-5 w-5'"
+        :class="className || 'size-5'"
+        aria-hidden="true"
     />
-    <span v-else-if="icon" class="text-xl leading-none">{{ icon }}</span>
-    <Tag v-else :class="className || 'h-5 w-5'" />
+    <span
+        v-else-if="icon"
+        class="text-lg leading-none select-none"
+        aria-hidden="true"
+    >
+        {{ icon }}
+    </span>
+    <Tag v-else :class="className || 'size-5'" aria-hidden="true" />
 </template>
